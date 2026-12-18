@@ -23,7 +23,7 @@
         <nav class="header-nav" aria-label="Main">
           <a href="/docs/">Docs</a>
           <a class="nav-optional" href="https://github.com/B3ni15/dismcp" target="_blank" rel="noopener noreferrer">GitHub</a>
-          <a class="btn btn-primary btn-sm" href="/#login">Sign in</a>
+          <a class="btn btn-primary btn-sm" href="/#connect">Get started</a>
         </nav>
       </div>
     </header>
@@ -56,7 +56,7 @@
           <ul class="side-links">
             <li><a href="/privacy/">Privacy Policy</a></li>
             <li><a href="/docs/">Documentation</a></li>
-            <li><a href="/#login">Login page</a></li>
+            <li><a href="/#connect">Add to your client</a></li>
           </ul>
         </div>
       </aside>
@@ -118,7 +118,7 @@
             all activity performed through it. Keep it secret: anyone with your token can access your Discord account.
           </p>
           <ul>
-            <li>Generated MCP configurations contain your token. Do not share them, publish them, or commit them to version control.</li>
+            <li>Your MCP client configuration holds your token or an encrypted access token that grants the same access. Do not share them, publish them, or commit them to version control.</li>
             <li>dismcp does not store your token, so it cannot recover, rotate or revoke it for you. To invalidate a token, use Discord's own account security controls (for example, changing your password).</li>
             <li>The query-string authentication form (<code>?token=</code>) puts your token in a URL, which may be recorded by your MCP client, network equipment or hosting providers. Prefer the <code>X-Discord-Token</code> header whenever possible.</li>
             <li>If you believe your token has been exposed, revoke it through Discord immediately and stop using any configuration that contains it.</li>

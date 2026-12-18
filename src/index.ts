@@ -3,6 +3,8 @@ import { extractToken } from "./auth";
 import type { Env } from "./env";
 import { jsonResponse, readJsonBody, validateDiscordToken, withSecurityHeaders } from "./http";
 import { createDiscordMcpServer } from "./mcp/server";
+import { authorizeMcp } from "./oauth/mcp-auth";
+import { handleOAuth } from "./oauth/server";
 import { QrSession } from "./qr/session";
 
 export { QrSession };
@@ -99,8 +101,19 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
     return jsonResponse({ ok: true, service: "dismcp", storage: "none" });
   }
 
+  const oauthResponse = await handleOAuth(request, env.TOKEN_KEY);
+  if (oauthResponse) return oauthResponse;
+
   if (path === "/mcp") {
-    const response = await mcpHandler(request, env, ctx);
+    let mcpRequest = request;
+    if (request.method !== "OPTIONS") {
+      const auth = await authorizeMcp(request, env.TOKEN_KEY);
+      if ("response" in auth) return auth.response;
+      const headers = new Headers(request.headers);
+      headers.set("X-Discord-Token", auth.token);
+      mcpRequest = new Request(request, { headers });
+    }
+    const response = await mcpHandler(mcpRequest, env, ctx);
     const headers = new Headers(response.headers);
     headers.set("Cache-Control", "no-store");
     headers.set("X-Content-Type-Options", "nosniff");

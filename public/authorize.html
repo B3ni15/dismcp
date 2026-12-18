@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sign in – dismcp</title>
+    <meta name="robots" content="noindex">
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#16181c" media="(prefers-color-scheme: dark)">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+    <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="wordmark" href="/">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true">
+            <rect x="1" y="1" width="22" height="22" rx="6" fill="currentColor"/>
+            <path d="M6.5 8h11v6.5h-6L8.5 17v-2.5h-2z" fill="#fff"/>
+          </svg>
+          dismcp
+        </a>
+      </div>
+    </header>
+
+    <main class="container authorize">
+      <div class="login-card">
+        <div id="request-info" class="login-body request-info" hidden>
+          <p><strong id="client-name"></strong> wants to use your Discord account.</p>
+          <p class="copy-label">Access will be sent to</p>
+          <code id="redirect-host"></code>
+          <div id="untrusted" class="alert alert-warn" role="alert" hidden>
+            <strong>Check this address.</strong> It is not this computer or claude.ai. Whoever controls it gets full
+            access to your account. If you did not start this yourself, close this page.
+          </div>
+        </div>
+
+          <div id="auth-panel" hidden>
+            <div class="login-head">
+              <h2>Sign in with Discord</h2>
+              <p>Scan a QR code with the Discord app on your phone.</p>
+            </div>
+
+            <div class="login-body">
+              <div class="auth-tabs" role="tablist" aria-label="Sign-in method">
+                <button class="auth-tab is-active" id="tab-qr" role="tab" aria-selected="true" aria-controls="panel-qr" type="button">QR code</button>
+                <button class="auth-tab" id="tab-token" role="tab" aria-selected="false" aria-controls="panel-token" tabindex="-1" type="button">Token</button>
+              </div>
+
+              <div id="panel-qr" role="tabpanel" aria-labelledby="tab-qr">
+                <div id="qr-idle" class="qr-stage">
+                  <div class="qr-placeholder" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                      <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+                      <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+                      <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+                      <path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 20v1M20 14v1" stroke-linecap="round"/>
+                    </svg>
+                  </div>
+                  <p class="qr-copy">Discord creates a one-time code that works for about two minutes. Approve the sign-in on your phone and you can allow access here.</p>
+                  <button id="qr-start" class="btn btn-primary btn-block" type="button">Show QR code</button>
+                </div>
+
+                <div id="qr-active" class="qr-stage" hidden>
+                  <div class="qr-frame">
+                    <img id="qr-image" alt="Discord sign-in QR code" width="232" height="232">
+                  </div>
+                  <div id="qr-status" class="qr-status" role="status" aria-live="polite">Connecting to Discord…</div>
+                  <p class="hint" id="qr-hint">
+                    In the Discord app, open <strong>Settings → Scan QR Code</strong>, scan the code, then confirm on your phone.
+                  </p>
+                  <div class="qr-actions">
+                    <button id="qr-cancel" class="btn btn-ghost" type="button">Cancel</button>
+                    <button id="qr-restart" class="btn btn-secondary" type="button" hidden>New QR code</button>
+                  </div>
+                </div>
+              </div>
+
+              <div id="panel-token" role="tabpanel" aria-labelledby="tab-token" hidden>
+                <label class="field-label" for="token-input">Discord user token</label>
+                <div class="token-field">
+                  <input id="token-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your token" aria-describedby="token-help">
+                  <button id="token-toggle" class="token-toggle" type="button" aria-label="Show token">Show</button>
+                </div>
+                <p id="token-help" class="hint">
+                  Use this if you can't scan the code. The token is checked with Discord and is not stored by dismcp.
+                </p>
+                <button id="token-submit" class="btn btn-primary btn-block" type="button">Continue with token</button>
+              </div>
+
+                          </div>
+
+            <p class="login-foot">
+              <button id="deny-early" class="link-button" type="button">Cancel</button> · Your token is never stored. By signing in you accept the <a href="/terms/">Terms</a> and
+              <a href="/privacy/">Privacy Policy</a>. Automating a user account can break Discord's Terms of Service.
+            </p>
+          </div>
+
+
+        <div id="consent-panel" class="login-body" hidden>
+          <div class="connected-head">
+            <div class="avatar" id="user-avatar" aria-hidden="true">D</div>
+            <div>
+              <p class="success-label">Signed in</p>
+              <h3 id="user-name">username</h3>
+              <p class="muted" id="user-id"></p>
+            </div>
+          </div>
+          <p class="hint">Allowing lets this client read and send messages and manage servers as you.</p>
+          <div id="consent-actions" class="qr-actions">
+            <button id="deny" class="btn btn-ghost" type="button">Cancel</button>
+            <button id="allow" class="btn btn-primary" type="button">Allow</button>
+          </div>
+          <p id="consent-done" class="hint" role="status" hidden>Allowed. You can close this page and return to your client.</p>
+        </div>
+
+        <div class="login-body error-slot">
+          <div id="auth-error" class="alert alert-error" role="alert" hidden></div>
+        </div>
+      </div>
+    </main>
+
+    <script src="/authorize.js" defer></script>
+  </body>
+</html>

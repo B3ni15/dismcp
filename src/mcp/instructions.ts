@@ -11,8 +11,8 @@ HOW TO USE
 - Prefer the specific tools. For any endpoint not covered, use discord_api_request with a path relative to https://discord.com/api/v10 (for example "/users/@me/guilds").
 
 AUTHENTICATION
-- This server stores nothing. The user's Discord token is sent by the MCP client with every request (X-Discord-Token header, Authorization: Bearer header, or ?token= query parameter).
-- If a tool says the account is not connected, or Discord returns 401/403, tell the user to open https://dismcp.devbeni.lol/#login, sign in with the QR code (Discord mobile app) or paste a token, then update their MCP client configuration with the generated config and retry.
+- This server stores nothing. The MCP client signs in through OAuth and sends an encrypted access token with every request. A raw Discord token (X-Discord-Token header, Authorization: Bearer header, or ?token= query parameter) also works.
+- If a tool says the account is not connected, or Discord returns 401/403, tell the user to re-authenticate dismcp in their MCP client (Claude Code: /mcp) and retry. Setup instructions: https://dismcp.devbeni.lol/#connect
 
 RATE LIMITS AND ERRORS
 - On HTTP 429 the server retries short waits automatically; longer waits are returned with retry_after (seconds). Wait and retry later.
