@@ -24,7 +24,7 @@
   function flash(button, text) {
     var original = button.getAttribute("data-label") || button.textContent;
     button.setAttribute("data-label", original);
-    button.textContent = text || "Copied!";
+    button.textContent = text || "Copied";
     window.setTimeout(function () {
       button.textContent = original;
     }, 1600);
@@ -32,6 +32,7 @@
 
   var blocks = document.querySelectorAll(".doc-content pre");
   Array.prototype.forEach.call(blocks, function (pre) {
+    if (pre.classList.contains("diagram")) return;
     if (pre.parentElement && pre.parentElement.classList.contains("code-block")) return;
     var wrapper = document.createElement("div");
     wrapper.className = "code-block";
@@ -47,7 +48,7 @@
       var text = pre.textContent || "";
       var done = function (ok) {
         if (ok) {
-          flash(button, "Copied!");
+          flash(button, "Copied");
         } else {
           flash(button, "Press Ctrl+C");
         }

@@ -5,34 +5,27 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Documentation — dismcp</title>
     <meta name="description" content="dismcp documentation: setup guide, MCP client configuration, authentication, the 53 Discord tools, HTTP API reference, self-hosting, privacy and troubleshooting.">
-    <meta name="theme-color" content="#0b0d17">
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#16181c" media="(prefers-color-scheme: dark)">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="/docs.css">
+    <link rel="stylesheet" href="/styles.css">
   </head>
   <body>
-    <header class="doc-top">
-      <nav class="container doc-nav" aria-label="Main navigation">
-        <a class="brand" href="/" aria-label="dismcp home">
-          <span class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 32 32" width="24" height="24" fill="none">
-              <rect x="3" y="4" width="26" height="20" rx="7" fill="currentColor" opacity=".18"/>
-              <path d="M9 11.5h9.5a3.5 3.5 0 0 1 0 7H15l-4.5 3.5v-3.6A3.5 3.5 0 0 1 9 11.5Z" fill="currentColor"/>
-              <circle cx="21.5" cy="23.5" r="4.5" fill="#0b0d17" stroke="currentColor" stroke-width="1.8"/>
-              <path d="m19.7 23.6 1.3 1.2 2.2-2.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </span>
-          <span class="brand-name">dis<span>mcp</span></span>
-          <span class="brand-tag">Docs</span>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="wordmark" href="/">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true">
+            <rect x="1" y="1" width="22" height="22" rx="6" fill="currentColor"/>
+            <path d="M6.5 8h11v6.5h-6L8.5 17v-2.5h-2z" fill="#fff"/>
+          </svg>
+          dismcp
         </a>
-        <div class="doc-top-links">
-          <a href="/">Home</a>
+        <nav class="header-nav" aria-label="Main">
           <a href="/docs/" aria-current="page">Docs</a>
-          <a href="/terms/" class="hide-mobile">Terms</a>
-          <a href="/privacy/" class="hide-mobile">Privacy</a>
-          <a href="https://github.com/B3ni15/dismcp" target="_blank" rel="noopener noreferrer" class="hide-mobile">GitHub ↗</a>
-          <a class="btn btn-primary" href="/#login">Connect Discord</a>
-        </div>
-      </nav>
+          <a class="nav-optional" href="https://github.com/B3ni15/dismcp" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a class="btn btn-primary btn-sm" href="/#login">Sign in</a>
+        </nav>
+      </div>
     </header>
 
     <div class="container doc-layout">
@@ -69,11 +62,10 @@
       </aside>
 
       <main class="doc-content">
-        <p class="doc-kicker">Documentation</p>
-        <h1>Set up dismcp in a few minutes.</h1>
+        <h1>Documentation</h1>
         <p class="doc-lead">
           Everything you need to connect your Discord account to an AI agent: sign in, paste a config,
-          understand authentication, and call any of the 53 tools. Built for a server that stores nothing.
+          learn how authentication works, and see all 53 tools.
         </p>
         <ul class="doc-meta">
           <li>Server: <code>https://dismcp.devbeni.lol</code></li>
@@ -89,9 +81,17 @@
             server for Discord. It runs on Cloudflare Workers and sits between your MCP client and the official
             Discord REST API (<code>https://discord.com/api/v10</code>).
           </p>
-          <pre><code>MCP client ──(HTTPS + your Discord token on every request)──▶ dismcp Worker ──▶ discord.com/api/v10
-                                                                     │
-Login page in your browser ◀── token delivered once ── ephemeral QrSession (memory only)</code></pre>
+          <pre class="diagram"><code>MCP client
+   │  HTTPS + your token
+   ▼
+dismcp Worker
+   │
+   ▼
+discord.com/api/v10</code></pre>
+          <p>
+            Signing in is a separate path: the login page in your browser talks to a short-lived
+            <code>QrSession</code> that lives in memory only and hands the token to the page once.
+          </p>
           <ul>
             <li><strong>Raw data:</strong> every tool returns Discord's JSON response unmodified, plus server instructions that teach your agent how to use it.</li>
             <li><strong>Your account, your token:</strong> the Worker reads the token from each request and never writes it down. There is no database, KV, R2, cookie or analytics.</li>
@@ -125,7 +125,6 @@ Login page in your browser ◀── token delivered once ── ephemeral QrSes
             </li>
           </ol>
           <div class="callout callout-green">
-            <span class="callout-icon" aria-hidden="true">0</span>
             <p>
               <strong>Nothing is stored on the server.</strong> The generated config contains your token and lives on
               your machine. Treat it like a password. Prefer the header form over putting a token in a URL.
@@ -155,7 +154,6 @@ Login page in your browser ◀── token delivered once ── ephemeral QrSes
             server. Use <em>Clear token from this page</em> when you are done on a shared device.
           </p>
           <div class="callout callout-warn">
-            <span class="callout-icon" aria-hidden="true">!</span>
             <p>
               <strong>Account risk.</strong> Automating a Discord user account (a "self-bot") can violate Discord's
               Terms of Service and may lead to warnings, restrictions or a permanent ban. dismcp is not affiliated with
@@ -172,7 +170,6 @@ Login page in your browser ◀── token delivered once ── ephemeral QrSes
             Replace <code>&lt;YOUR_DISCORD_TOKEN&gt;</code> with the token from the login page.
           </p>
           <div class="callout">
-            <span class="callout-icon" aria-hidden="true">i</span>
             <p>
               <strong>Header vs URL.</strong> Sending the token in the <code>X-Discord-Token</code> (or
               <code>Authorization: Bearer</code>) header is recommended. The <code>?token=</code> URL form works in
@@ -566,7 +563,6 @@ npm run typecheck  # tsc --noEmit</code></pre>
             to <code>remote-auth-gateway.discord.gg</code> and <code>discord.com</code>.
           </p>
           <div class="callout callout-green">
-            <span class="callout-icon" aria-hidden="true">$</span>
             <p>
               <strong>Free tier friendly.</strong> The Worker is stateless and the only Durable Object holds memory
               for the length of a QR login (a few minutes at most), writing nothing to storage.
@@ -589,7 +585,6 @@ npm run typecheck  # tsc --noEmit</code></pre>
             <li><strong>Defensive defaults:</strong> strict Content-Security-Policy, <code>X-Frame-Options: DENY</code>, <code>Referrer-Policy: no-referrer</code>, <code>Cache-Control: no-store</code> on API and MCP responses, a 64 KiB request body cap, raw-path validation and CORS origin restrictions for browser clients.</li>
           </ul>
           <div class="callout">
-            <span class="callout-icon" aria-hidden="true">i</span>
             <p>
               <strong>Hosting providers still see traffic.</strong> Like any hosted service, Cloudflare and Discord
               process standard network metadata (such as IP addresses and request timing) to deliver requests, under
@@ -659,33 +654,23 @@ npm run typecheck  # tsc --noEmit</code></pre>
           </p>
         </section>
 
-        <nav class="doc-next" aria-label="More pages">
-          <a href="/#login">
-            <span>Connect</span>
-            <strong>Open the login page →</strong>
-          </a>
-          <a href="/privacy/">
-            <span>Legal</span>
-            <strong>Privacy Policy →</strong>
-          </a>
-          <a href="/terms/">
-            <span>Legal</span>
-            <strong>Terms of Service →</strong>
-          </a>
+        <nav class="doc-pager" aria-label="More pages">
+          <a href="/#login">Sign in and get your config</a>
+          <a href="/privacy/">Privacy Policy</a>
+          <a href="/terms/">Terms of Service</a>
         </nav>
       </main>
     </div>
 
-    <footer class="doc-footer">
-      <div class="container doc-footer-inner">
-        <span>© 2026 devbeni · MIT License · Not affiliated with Discord Inc.</span>
-        <div class="doc-footer-links">
-          <a href="/">Home</a>
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <p>© 2026 devbeni. MIT license. Not affiliated with Discord Inc.</p>
+        <nav class="footer-nav" aria-label="Footer">
           <a href="/docs/">Docs</a>
-          <a href="/terms/">Terms</a>
           <a href="/privacy/">Privacy</a>
-          <a href="https://github.com/B3ni15/dismcp" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
-        </div>
+          <a href="/terms/">Terms</a>
+          <a href="https://github.com/B3ni15/dismcp" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </nav>
       </div>
     </footer>
 

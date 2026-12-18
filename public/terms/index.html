@@ -5,34 +5,27 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Terms of Service — dismcp</title>
     <meta name="description" content="dismcp Terms of Service: eligibility, acceptable use, Discord automation risk, third-party services, disclaimers and liability.">
-    <meta name="theme-color" content="#0b0d17">
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#16181c" media="(prefers-color-scheme: dark)">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="/docs.css">
+    <link rel="stylesheet" href="/styles.css">
   </head>
   <body>
-    <header class="doc-top">
-      <nav class="container doc-nav" aria-label="Main navigation">
-        <a class="brand" href="/" aria-label="dismcp home">
-          <span class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 32 32" width="24" height="24" fill="none">
-              <rect x="3" y="4" width="26" height="20" rx="7" fill="currentColor" opacity=".18"/>
-              <path d="M9 11.5h9.5a3.5 3.5 0 0 1 0 7H15l-4.5 3.5v-3.6A3.5 3.5 0 0 1 9 11.5Z" fill="currentColor"/>
-              <circle cx="21.5" cy="23.5" r="4.5" fill="#0b0d17" stroke="currentColor" stroke-width="1.8"/>
-              <path d="m19.7 23.6 1.3 1.2 2.2-2.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </span>
-          <span class="brand-name">dis<span>mcp</span></span>
-          <span class="brand-tag">Terms</span>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="wordmark" href="/">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true">
+            <rect x="1" y="1" width="22" height="22" rx="6" fill="currentColor"/>
+            <path d="M6.5 8h11v6.5h-6L8.5 17v-2.5h-2z" fill="#fff"/>
+          </svg>
+          dismcp
         </a>
-        <div class="doc-top-links">
-          <a href="/">Home</a>
-          <a href="/docs/" class="hide-mobile">Docs</a>
-          <a href="/terms/" aria-current="page">Terms</a>
-          <a href="/privacy/" class="hide-mobile">Privacy</a>
-          <a href="https://github.com/B3ni15/dismcp" target="_blank" rel="noopener noreferrer" class="hide-mobile">GitHub ↗</a>
-          <a class="btn btn-primary" href="/#login">Connect Discord</a>
-        </div>
-      </nav>
+        <nav class="header-nav" aria-label="Main">
+          <a href="/docs/">Docs</a>
+          <a class="nav-optional" href="https://github.com/B3ni15/dismcp" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a class="btn btn-primary btn-sm" href="/#login">Sign in</a>
+        </nav>
+      </div>
     </header>
 
     <div class="container doc-layout">
@@ -69,7 +62,6 @@
       </aside>
 
       <main class="doc-content legal-content">
-        <p class="doc-kicker">Legal</p>
         <h1>Terms of Service</h1>
         <p class="updated">Last updated: December 18, 2026</p>
         <p class="doc-lead">
@@ -154,7 +146,6 @@
         <section id="automation-risk">
           <h2>6. Discord automation risk</h2>
           <div class="callout callout-warn">
-            <span class="callout-icon" aria-hidden="true">!</span>
             <p>
               <strong>Use at your own risk.</strong> Automating a Discord user account ("self-botting") or using
               user-account tokens with third-party tools may violate Discord's Terms of Service. Discord may warn,
@@ -295,40 +286,29 @@
         </section>
 
         <div class="callout">
-          <span class="callout-icon" aria-hidden="true">i</span>
           <p>
             This page explains the rules for using dismcp and is written in plain language. It is not legal advice.
             If you need legal advice about your own situation, consult a qualified professional.
           </p>
         </div>
 
-        <nav class="doc-next" aria-label="More pages">
-          <a href="/privacy/">
-            <span>Next</span>
-            <strong>Privacy Policy →</strong>
-          </a>
-          <a href="/docs/">
-            <span>Read</span>
-            <strong>Documentation →</strong>
-          </a>
-          <a href="/">
-            <span>Back</span>
-            <strong>Home →</strong>
-          </a>
+        <nav class="doc-pager" aria-label="More pages">
+          <a href="/privacy/">Privacy Policy</a>
+          <a href="/docs/">Documentation</a>
+          <a href="/">Home</a>
         </nav>
       </main>
     </div>
 
-    <footer class="doc-footer">
-      <div class="container doc-footer-inner">
-        <span>© 2026 devbeni · MIT License · Not affiliated with Discord Inc.</span>
-        <div class="doc-footer-links">
-          <a href="/">Home</a>
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <p>© 2026 devbeni. MIT license. Not affiliated with Discord Inc.</p>
+        <nav class="footer-nav" aria-label="Footer">
           <a href="/docs/">Docs</a>
-          <a href="/terms/">Terms</a>
           <a href="/privacy/">Privacy</a>
-          <a href="https://github.com/B3ni15/dismcp" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
-        </div>
+          <a href="/terms/">Terms</a>
+          <a href="https://github.com/B3ni15/dismcp" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </nav>
       </div>
     </footer>
 

@@ -195,7 +195,7 @@
       qrRestartBtn.hidden = true;
       qrCancelBtn.hidden = false;
       if (status === "scanned") {
-        setQrStatus("Scanned! Confirm the login on your phone…", null);
+        setQrStatus("Scanned. Confirm the sign-in on your phone…", null);
       } else if (status === "pending") {
         setQrStatus("Waiting for you to scan the QR code…", null);
       } else {
@@ -274,7 +274,7 @@
       showError(error instanceof Error ? error.message : "Could not start the QR login. Try again.");
     } finally {
       qrStartBtn.disabled = false;
-      qrStartBtn.textContent = "Generate QR code";
+      qrStartBtn.textContent = "Show QR code";
     }
   }
 
@@ -352,7 +352,7 @@
       showError(error instanceof Error ? error.message : "Discord rejected that token.");
     } finally {
       tokenSubmit.disabled = false;
-      tokenSubmit.textContent = "Validate token & continue";
+      tokenSubmit.textContent = "Continue with token";
     }
   }
 
@@ -525,7 +525,7 @@
   function flashCopied(button) {
     var original = button.getAttribute("data-label") || button.textContent;
     button.setAttribute("data-label", original);
-    button.textContent = "Copied!";
+    button.textContent = "Copied";
     window.setTimeout(function () {
       button.textContent = original;
     }, 1600);
