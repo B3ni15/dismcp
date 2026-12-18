@@ -23,7 +23,7 @@
         <nav class="header-nav" aria-label="Main">
           <a href="/docs/">Docs</a>
           <a class="nav-optional" href="https://github.com/B3ni15/dismcp" target="_blank" rel="noopener noreferrer">GitHub</a>
-          <a class="btn btn-primary btn-sm" href="/#login">Sign in</a>
+          <a class="btn btn-primary btn-sm" href="/#connect">Get started</a>
         </nav>
       </div>
     </header>
@@ -53,7 +53,7 @@
             <li><a href="/terms/">Terms of Service</a></li>
             <li><a href="/docs/">Documentation</a></li>
             <li><a href="/docs/#privacy">Security overview</a></li>
-            <li><a href="/#login">Login page</a></li>
+            <li><a href="/#connect">Add to your client</a></li>
           </ul>
         </div>
       </aside>
@@ -104,11 +104,11 @@
               this.
             </li>
             <li>
-              <strong>Login page fallback:</strong> if you paste a token into the <em>Use a token</em> tab, it is sent
-              once to <code>POST /api/token/validate</code> to check it against Discord, and kept only in the page's
-              JavaScript memory so the page can generate your client configuration. It is never put in
-              <code>localStorage</code>, <code>sessionStorage</code> or cookies. It disappears when you click
-              <em>Clear token from this page</em> or close the tab.
+              <strong>Sign-in page:</strong> with the QR code or a pasted token, the token stays in the page's
+              JavaScript memory. When you press <em>Allow</em> it is sent once to the Worker, which checks it with
+              Discord and returns it to your MCP client encrypted (OAuth). Your client stores that encrypted value and
+              sends it with every request; only the server can open it. It is never put in
+              <code>localStorage</code>, <code>sessionStorage</code> or cookies.
             </li>
           </ul>
           <p>
@@ -151,8 +151,8 @@
           <p>
             The login page is served by Cloudflare Workers Static Assets. It does not set cookies, does not use
             <code>localStorage</code> or <code>sessionStorage</code>, and does not load third-party scripts, fonts,
-            analytics or pixels. Your token stays in the page's memory while the tab is open so that copy-ready MCP
-            configurations can be generated locally in your browser.
+            analytics or pixels. Your token stays in the page's memory while the tab is open until you press Allow
+            or close it.
           </p>
         </section>
 

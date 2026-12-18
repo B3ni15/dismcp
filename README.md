@@ -3,13 +3,13 @@
 **Your Discord, in your agent's hands.** An open-source, zero-storage remote MCP server for Discord, running on Cloudflare Workers.
 
 - **Live service:** https://dismcp.devbeni.lol
-- **Login:** https://dismcp.devbeni.lol/#login
+- **Add to your client:** https://dismcp.devbeni.lol/#connect
 - **Documentation:** https://dismcp.devbeni.lol/docs/
 - **Terms of Service:** https://dismcp.devbeni.lol/terms/
 - **Privacy Policy:** https://dismcp.devbeni.lol/privacy/
 - **MCP endpoint:** `https://dismcp.devbeni.lol/mcp` (Streamable HTTP)
 
-dismcp lets any AI agent use your own Discord account through the official Discord REST API. Sign in with an OAuth-style consent screen — scan a one-time QR code with the Discord mobile app, or paste a token as a fallback — copy a ready-made MCP client configuration, and let your agent work.
+dismcp lets any AI agent use your own Discord account through the official Discord REST API. Add one URL to your MCP client; it opens our sign-in page (OAuth), where you scan a QR code with the Discord mobile app (or paste a token as a fallback) and press **Allow**.
 
 > **Disclaimer:** dismcp is an independent project, not affiliated with or endorsed by Discord Inc. Automating a Discord user account (a "self-bot") can violate Discord's Terms of Service and may result in warnings, restrictions or permanent account termination. Use at your own risk; consider a throwaway account for experiments. See the [Terms of Service](https://dismcp.devbeni.lol/terms/).
 
@@ -20,7 +20,7 @@ dismcp lets any AI agent use your own Discord account through the official Disco
 | **53 Discord tools** | Account, relationships, guilds, channels, threads, messages, reactions, members, roles, moderation, invites and a raw API escape hatch. |
 | **Raw Discord JSON** | Every tool proxies to `https://discord.com/api/v10` and returns Discord's JSON unmodified, with server instructions that teach the agent how to use it. |
 | **Zero storage** | No D1, KV, R2, Queues, cookies, analytics or application logs. No Durable Object storage writes. The token is never persisted server-side. |
-| **OAuth-style login** | QR code login via Discord's remote-auth gateway (default) plus a token-paste fallback, wrapped in a consent-screen style UI. |
+| **OAuth sign-in** | Standard MCP authorization (OAuth 2.1 + PKCE), stateless. QR login via Discord's remote-auth gateway plus a token-paste fallback. |
 | **Free on Cloudflare Workers** | Stateless Worker + one ephemeral Durable Object class for QR login. Runs on the Workers free plan. |
 | **Open source, MIT** | Read, audit, self-host and extend every line. |
 
@@ -43,10 +43,11 @@ Browser login page ◀── token delivered once ── QrSession Durable Objec
 | MCP server | `src/mcp/server.ts`, `src/mcp/tools/*` | Registers all 53 tools; extracts the token per request; returns raw JSON text |
 | Server instructions | `src/mcp/instructions.ts` | Usage guidance sent to agents during `initialize` |
 | Discord REST client | `src/discord/client.ts` | Raw proxy to Discord API v10, token redaction, 429 retry handling |
+| OAuth | `src/oauth/*` | Stateless authorization server: sealed client IDs, codes and access tokens |
 | Auth helpers | `src/auth.ts` | Token extraction precedence, redaction, login guidance |
 | QR login | `src/qr/session.ts`, `src/qr/gateway.ts`, `src/qr/crypto.ts` | Ephemeral Durable Object: remote-auth WebSocket, RSA-OAEP, QR SVG, one-time token delivery |
 | HTTP helpers | `src/http.ts`, `src/env.ts` | JSON responses, CSP/security headers, token validation |
-| Static pages | `public/` | Landing + login app (`index.html`, `styles.css`, `app.js`), docs (`docs/`), terms (`terms/`), privacy (`privacy/`) |
+| Static pages | `public/` | Landing + login app (`index.html`, `styles.css`, `app.js`), sign-in page (`authorize.html`, `authorize.js`), docs (`docs/`), terms (`terms/`), privacy (`privacy/`) |
 | Tests | `tests/` | Vitest unit tests for auth, Discord client, QR crypto/gateway, Worker helpers and all 53 tools |
 
 ### Zero-storage invariants
@@ -54,20 +55,22 @@ Browser login page ◀── token delivered once ── QrSession Durable Objec
 - No database, KV, R2, Queues, Analytics Engine or Durable Object storage writes anywhere in the codebase.
 - **MCP requests:** the token from `X-Discord-Token`, `Authorization` or `?token=` is used for that request's Discord call and then discarded. Tokens are redacted from any error text returned to the agent.
 - **QR login:** `QrSession` holds its WebSocket, one-time RSA-OAEP key pair, scanned user payload and decrypted token only in instance memory. The token is returned to the polling browser **once**, then cleared; the WebSocket is closed and keys are dropped. Sessions end on approval, cancellation or timeout (capped at 5 minutes).
-- **Browser:** the login page keeps the token in page memory only — never `localStorage`, `sessionStorage` or cookies — and generates config snippets locally.
+- **OAuth:** client IDs, codes (60 s) and access tokens are encrypted values, not database rows.
+- **Browser:** the sign-in page keeps the token in page memory only — never `localStorage`, `sessionStorage` or cookies — and sends it once, when you press Allow.
 - **No logging/analytics:** the Worker emits no request logs, and Workers Logs (`observability`) is disabled in `wrangler.jsonc`.
 - `QR_SESSION` is the only stateful binding, and it exists solely as short-lived in-memory state for the QR handshake.
 
 ## Quick start
 
-1. Open **https://dismcp.devbeni.lol/#login**.
-2. Choose **QR code** (default): click *Generate QR code*, scan it with the Discord mobile app (on most versions *Settings → Scan QR Code*, or the scanner on the login screen) and confirm on your phone. Or switch to **Use a token** and paste a Discord user token.
-3. Copy the generated MCP configuration into your client and reload it.
-4. Ask your agent to call `discord_get_me`.
+```bash
+claude mcp add --transport http dismcp https://dismcp.devbeni.lol/mcp
+```
 
-## Client configuration
+Then run `/mcp` in Claude Code and choose **Authenticate**. Other OAuth-capable MCP clients need only the URL `https://dismcp.devbeni.lol/mcp`. Your browser opens the sign-in page: check where access will be sent, scan the QR code with the Discord app, press **Allow**.
 
-The endpoint is `https://dismcp.devbeni.lol/mcp`. Replace `<YOUR_DISCORD_TOKEN>` with your token. Sending the token in a header is recommended; `?token=<url-encoded-token>` is supported for clients that cannot set headers.
+## Manual token configuration (advanced)
+
+For clients without OAuth support. The endpoint is `https://dismcp.devbeni.lol/mcp`. Replace `<YOUR_DISCORD_TOKEN>` with your token. Sending the token in a header is recommended; `?token=<url-encoded-token>` is supported for clients that cannot set headers.
 
 **Claude Code**
 
@@ -153,7 +156,9 @@ Token extraction precedence on every `/mcp` request:
 2. `Authorization: Bearer <token>` or `Authorization: <token>` header
 3. `?token=<token>` query parameter
 
-If no token is supplied, the MCP handshake still succeeds so the client can discover the server; tool calls return `isError: true` with text telling the agent to send the user to `https://dismcp.devbeni.lol/#login` and update the MCP configuration. Discord `401`/`403` responses produce the same login guidance.
+If no token is supplied, `/mcp` answers `401` with a `WWW-Authenticate` header pointing to `/.well-known/oauth-protected-resource/mcp`, which starts the OAuth flow. Access tokens issued by it start with `dmcp_` and hold your Discord token encrypted with the server's `TOKEN_KEY`; only the server can open them.
+
+There is no per-client revocation: change your Discord password (your access) or rotate `TOKEN_KEY` (everyone's).
 
 ## HTTP API
 
@@ -166,6 +171,10 @@ Base URL: `https://dismcp.devbeni.lol`
 | `GET` | `/api/qr/status?id=<session_id>` | Polls the session; when `ready`, returns `{ status, user, token, expires_at }` exactly once |
 | `POST` | `/api/qr/cancel?id=<session_id>` | Cancels the session, closes the WebSocket and clears memory |
 | `POST` | `/api/token/validate` | Body `{ "token": "..." }`; validates via `GET /users/@me` and returns the raw user JSON |
+| `GET` | `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server` | OAuth metadata |
+| `POST` | `/register`, `/token` | Client registration and code exchange |
+| `GET` | `/authorize` | Sign-in page |
+| `GET`, `POST` | `/api/oauth/client`, `/api/oauth/approve` | Used by the sign-in page |
 | `POST` | `/mcp` | MCP Streamable HTTP endpoint (JSON-RPC 2.0) |
 
 Errors are JSON `{"error":"..."}` with an appropriate status. MCP and API responses use `Cache-Control: no-store`. Request bodies are limited to 64 KiB.
@@ -204,8 +213,12 @@ git clone https://github.com/B3ni15/dismcp.git
 cd dismcp
 npm install
 npx wrangler login
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+npx wrangler secret put TOKEN_KEY   # paste the value printed above
 npx wrangler deploy
 ```
+
+For `npm run dev`, put `TOKEN_KEY=<value>` in `.dev.vars` (git-ignored).
 
 `wrangler.jsonc` contains:
 

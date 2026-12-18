@@ -23,7 +23,7 @@
         <nav class="header-nav" aria-label="Main">
           <a href="/docs/" aria-current="page">Docs</a>
           <a class="nav-optional" href="https://github.com/B3ni15/dismcp" target="_blank" rel="noopener noreferrer">GitHub</a>
-          <a class="btn btn-primary btn-sm" href="/#login">Sign in</a>
+          <a class="btn btn-primary btn-sm" href="/#connect">Get started</a>
         </nav>
       </div>
     </header>
@@ -55,7 +55,7 @@
           <ul class="side-links">
             <li><a href="/terms/">Terms of Service</a></li>
             <li><a href="/privacy/">Privacy Policy</a></li>
-            <li><a href="/#login">Login page</a></li>
+            <li><a href="/#connect">Add to your client</a></li>
             <li><a href="/#faq">FAQ</a></li>
           </ul>
         </div>
@@ -64,7 +64,7 @@
       <main class="doc-content">
         <h1>Documentation</h1>
         <p class="doc-lead">
-          Everything you need to connect your Discord account to an AI agent: sign in, paste a config,
+          Everything you need to connect your Discord account to an AI agent: add the server, sign in,
           learn how authentication works, and see all 53 tools.
         </p>
         <ul class="doc-meta">
@@ -89,13 +89,13 @@ dismcp Worker
    ▼
 discord.com/api/v10</code></pre>
           <p>
-            Signing in is a separate path: the login page in your browser talks to a short-lived
+            Signing in is a separate path: the sign-in page in your browser talks to a short-lived
             <code>QrSession</code> that lives in memory only and hands the token to the page once.
           </p>
           <ul>
             <li><strong>Raw data:</strong> every tool returns Discord's JSON response unmodified, plus server instructions that teach your agent how to use it.</li>
             <li><strong>Your account, your token:</strong> the Worker reads the token from each request and never writes it down. There is no database, KV, R2, cookie or analytics.</li>
-            <li><strong>OAuth-style login:</strong> sign in with a one-time QR code scanned by the Discord mobile app, or paste a token as a fallback.</li>
+            <li><strong>OAuth sign-in:</strong> your client opens the sign-in page; sign in with a one-time QR code scanned by the Discord mobile app, or paste a token as a fallback.</li>
             <li><strong>Full REST coverage:</strong> account, guilds, channels, threads, messages, reactions, members, roles, moderation and a raw API escape hatch.</li>
             <li><strong>Free and open source:</strong> MIT licensed, deployable on the Cloudflare Workers free plan.</li>
           </ul>
@@ -105,29 +105,24 @@ discord.com/api/v10</code></pre>
           <h2>Quick start</h2>
           <ol class="doc-steps">
             <li>
-              <strong>Open the login page</strong>
-              Go to <a href="/#login">dismcp.devbeni.lol/#login</a> and click <em>Connect your Discord</em>.
+              <strong>Add the server</strong>
+              <code>claude mcp add --transport http dismcp https://dismcp.devbeni.lol/mcp</code>, then run <code>/mcp</code> and choose Authenticate. In other clients add the URL
+              <code>https://dismcp.devbeni.lol/mcp</code>.
             </li>
             <li>
               <strong>Sign in</strong>
-              Generate a QR code and scan it with the Discord mobile app, then approve on your phone. If QR is not
-              convenient, switch to <em>Use a token</em> and paste a Discord user token instead.
+              Your browser opens the sign-in page. Check where access will be sent, scan the QR code with the Discord
+              mobile app (or use the Token tab) and press <em>Allow</em>.
             </li>
             <li>
-              <strong>Copy your MCP config</strong>
-              The page shows ready-to-paste snippets for Claude Code, Cursor, VS Code, opencode and <code>mcp-remote</code>,
-              with your token already filled in.
-            </li>
-            <li>
-              <strong>Paste, reload and test</strong>
-              Add the snippet to your MCP client, restart or reload it, and ask your agent to call
-              <code>discord_get_me</code>.
+              <strong>Test</strong>
+              Ask your agent to call <code>discord_get_me</code>.
             </li>
           </ol>
           <div class="callout callout-green">
             <p>
-              <strong>Nothing is stored on the server.</strong> The generated config contains your token and lives on
-              your machine. Treat it like a password. Prefer the header form over putting a token in a URL.
+              <strong>Nothing is stored on the server.</strong> Your client keeps an access token that holds your
+              Discord token in encrypted form. Treat your client config like a password.
             </p>
           </div>
         </section>
@@ -135,7 +130,7 @@ discord.com/api/v10</code></pre>
         <section id="connect">
           <h2>Connect your Discord</h2>
           <h3>Option A: QR code (default)</h3>
-          <p>The login page runs Discord's remote-auth handshake for you:</p>
+          <p>The sign-in page runs Discord's remote-auth handshake for you:</p>
           <ol>
             <li>The Worker opens an outbound WebSocket to Discord's remote-auth gateway inside an ephemeral Durable Object.</li>
             <li>It generates a one-time RSA-OAEP key pair in memory, proves possession of it, and shows the QR code Discord provides.</li>
@@ -148,10 +143,10 @@ discord.com/api/v10</code></pre>
           </p>
           <h3>Option B: Token fallback</h3>
           <p>
-            On the login page choose <em>Use a token</em> and paste a Discord user token. The Worker validates it with
+            On the sign-in page choose <em>Token</em> and paste a Discord user token. The Worker validates it with
             <code>GET /users/@me</code> and returns your raw profile JSON on success. The token stays in the page's
             memory only: it is never written to <code>localStorage</code>, <code>sessionStorage</code>, cookies or the
-            server. Use <em>Clear token from this page</em> when you are done on a shared device.
+            server's storage.
           </p>
           <div class="callout callout-warn">
             <p>
@@ -163,11 +158,12 @@ discord.com/api/v10</code></pre>
         </section>
 
         <section id="clients">
-          <h2>Client setup</h2>
+          <h2>Manual client setup</h2>
+          <p>Only for clients without OAuth support; otherwise follow <a href="#quick-start">Quick start</a>.</p>
           <p>
             The MCP endpoint is <code>https://dismcp.devbeni.lol/mcp</code>. It speaks Streamable HTTP and is stateless:
             every request carries your token, so there is no session to create and nothing to sign out of server-side.
-            Replace <code>&lt;YOUR_DISCORD_TOKEN&gt;</code> with the token from the login page.
+            Replace <code>&lt;YOUR_DISCORD_TOKEN&gt;</code> with your Discord user token.
           </p>
           <div class="callout">
             <p>
@@ -274,22 +270,14 @@ discord.com/api/v10</code></pre>
             request. It is never logged by the application, never written to Durable Object storage, and any
             occurrence of it is redacted from error messages returned to the agent.
           </p>
-          <h3>What happens without a token</h3>
+          <h3>OAuth</h3>
           <p>
-            The MCP handshake (<code>initialize</code>, <code>tools/list</code>) still works, so your client can
-            discover the server. Tool calls return an error result whose text tells the agent to send you to the login
-            page:
-          </p>
-          <pre><code>{
-  "isError": true,
-  "content": [{
-    "type": "text",
-    "text": "No Discord token was provided. ... Ask the user to open https://dismcp.devbeni.lol/#login and sign in ..."
-  }]
-}</code></pre>
-          <p>
-            The same guidance is returned when Discord rejects the token with HTTP 401 or 403. That way an agent
-            always knows how to get you back to a working connection.
+            Without a token <code>/mcp</code> answers <code>401</code> and points the client to
+            <code>/.well-known/oauth-protected-resource/mcp</code>. The client registers, opens
+            <code>/authorize</code>, and exchanges the code (PKCE, 60 seconds) at <code>/token</code> for an access token
+            starting with <code>dmcp_</code>. It holds your Discord token encrypted with the server's
+            <code>TOKEN_KEY</code>. There is no per-client revocation: change your Discord password, or the operator
+            rotates the key.
           </p>
         </section>
 
@@ -539,6 +527,7 @@ X-Discord-Token: &lt;YOUR_DISCORD_TOKEN&gt;
 cd dismcp
 npm install
 npx wrangler login
+npx wrangler secret put TOKEN_KEY   # 32 random bytes, base64
 npx wrangler deploy</code></pre>
           <h3>Configuration in <code>wrangler.jsonc</code></h3>
           <ul>
@@ -597,7 +586,8 @@ npm run typecheck  # tsc --noEmit</code></pre>
         <section id="troubleshooting">
           <h2>Troubleshooting</h2>
 
-          <h3>My client says "No Discord token was provided"</h3>
+          <h3>My client gets <code>401</code></h3>
+          <p>With OAuth, re-authenticate the server in your client (Claude Code: <code>/mcp</code>). With a manual token:</p>
           <ul>
             <li>Make sure the token is sent with <strong>every</strong> request as <code>X-Discord-Token</code>, <code>Authorization</code> or <code>?token=</code>.</li>
             <li>Check the config key for headers: in JSON configs it is <code>"headers"</code> nested inside the server entry, not a top-level field.</li>
@@ -608,7 +598,7 @@ npm run typecheck  # tsc --noEmit</code></pre>
           <h3>Discord rejected the request (HTTP 401)</h3>
           <p>
             The token is missing, mistyped, expired or was invalidated (for example by changing your Discord password
-            or logging out everywhere). Sign in again at <a href="/#login">/#login</a> and replace the token in your
+            or logging out everywhere). Re-authenticate dismcp in your client, or replace the token in your
             MCP config. Never commit configs that contain a token.
           </p>
 
@@ -621,16 +611,15 @@ npm run typecheck  # tsc --noEmit</code></pre>
 
           <h3>QR code expired, cancelled or handshake error</h3>
           <ul>
-            <li>Click <em>New QR code</em> on the login page (expired codes cannot be reused).</li>
-            <li>Keep the login page open while the session is active so polling can deliver the token.</li>
+            <li>Click <em>New QR code</em> on the sign-in page (expired codes cannot be reused).</li>
+            <li>Keep the sign-in page open while the session is active so polling can deliver the token.</li>
             <li>Confirm the login on the same Discord account on your phone; choosing "cancel" on the phone cancels the session.</li>
-            <li>If QR keeps failing, switch to the <em>Use a token</em> tab. Nothing is stored either way.</li>
+            <li>If QR keeps failing, switch to the <em>Token</em> tab. Nothing is stored either way.</li>
           </ul>
 
           <h3>"Login result was already delivered"</h3>
           <p>
-            A QR session returns its token exactly once. If the page was reloaded or the token was not copied into your
-            client, start a new QR login from the page.
+            A QR session returns its token exactly once. If the page was reloaded, start a new QR login from the page.
           </p>
 
           <h3>Tools do not appear in my MCP client</h3>
@@ -655,7 +644,7 @@ npm run typecheck  # tsc --noEmit</code></pre>
         </section>
 
         <nav class="doc-pager" aria-label="More pages">
-          <a href="/#login">Sign in and get your config</a>
+          <a href="/#connect">Add to your client</a>
           <a href="/privacy/">Privacy Policy</a>
           <a href="/terms/">Terms of Service</a>
         </nav>
