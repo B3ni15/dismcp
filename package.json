@@ -8,7 +8,7 @@
   "author": "devbeni",
   "repository": {
     "type": "git",
-    "url": "https://github.com/devbeni/dismcp"
+    "url": "https://github.com/B3ni15/dismcp"
   },
   "scripts": {
     "dev": "wrangler dev",

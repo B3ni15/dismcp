@@ -200,7 +200,7 @@ Detailed tool documentation: [docs → Tools](https://dismcp.devbeni.lol/docs/#t
 Requirements: a Cloudflare account, a domain on Cloudflare (or use `workers.dev`), and Node.js 22.19+ (current Wrangler minimum; latest LTS recommended).
 
 ```bash
-git clone https://github.com/devbeni/dismcp.git
+git clone https://github.com/B3ni15/dismcp.git
 cd dismcp
 npm install
 npx wrangler login
