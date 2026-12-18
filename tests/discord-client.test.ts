@@ -120,7 +120,7 @@ describe("DiscordClient", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       const text = result.result.content[0].text;
-      expect(text).toContain("https://dismcp.devbeni.lol/#login");
+      expect(text).toContain("https://dismcp.devbeni.lol/#connect");
       expect(text).toContain("HTTP 401");
       expect(text).not.toContain("super-secret-token");
     }

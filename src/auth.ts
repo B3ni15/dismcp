@@ -1,4 +1,4 @@
-export const LOGIN_URL = "https://dismcp.devbeni.lol/#login";
+export const LOGIN_URL = "https://dismcp.devbeni.lol/#connect";
 
 export interface ToolErrorResult {
   isError: true;
@@ -54,8 +54,8 @@ export function loginRequiredMessage(reason = "No Discord token was provided."):
     "  • header  Authorization: Bearer <token>",
     "  • or URL  https://dismcp.devbeni.lol/mcp?token=<token>",
     "",
-    `Ask the user to open ${LOGIN_URL} and sign in (QR code with the Discord mobile app, or paste a token).`,
-    "The page generates a ready-to-paste MCP client configuration. Then update the MCP client configuration and retry.",
+    "Ask the user to sign in again: re-authenticate dismcp in the MCP client (Claude Code: /mcp).",
+    `Setup instructions: ${LOGIN_URL}`,
   ].join("\n");
 }
 
@@ -69,7 +69,7 @@ export function authErrorResult(
     [
       `Discord rejected the request (HTTP ${status}). The Discord token may be missing, expired, or invalid.`,
       "",
-      `Open ${LOGIN_URL} to sign in again (QR code or token) and copy the generated MCP configuration.`,
+      `Re-authenticate dismcp in your MCP client (Claude Code: /mcp) to sign in again. Setup instructions: ${LOGIN_URL}`,
       "dismcp stores no account data; the token is only sent with your requests.",
       "",
       `Discord response: ${body}`,
