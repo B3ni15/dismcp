@@ -791,6 +791,54 @@ pre code {
   font-size: 14px;
 }
 
+.connect-card .copy-row code {
+  max-height: none;
+}
+
+/* ---------- Sign-in page (/authorize) ---------- */
+
+.authorize {
+  max-width: 520px;
+  padding-top: 40px;
+  padding-bottom: 64px;
+}
+
+.request-info {
+  border-bottom: 1px solid var(--line);
+}
+
+.request-info .copy-label {
+  margin-top: 12px;
+}
+
+.request-info code {
+  word-break: break-all;
+  font-size: 15px;
+}
+
+.request-info .alert-warn {
+  margin-top: 12px;
+}
+
+.error-slot {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.error-slot .alert {
+  margin: 16px 0;
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 /* ---------- Landing: sections ---------- */
 
 .section {
