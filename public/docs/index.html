@@ -1,0 +1,694 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Documentation — dismcp</title>
+    <meta name="description" content="dismcp documentation: setup guide, MCP client configuration, authentication, the 53 Discord tools, HTTP API reference, self-hosting, privacy and troubleshooting.">
+    <meta name="theme-color" content="#0b0d17">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/docs.css">
+  </head>
+  <body>
+    <header class="doc-top">
+      <nav class="container doc-nav" aria-label="Main navigation">
+        <a class="brand" href="/" aria-label="dismcp home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" width="24" height="24" fill="none">
+              <rect x="3" y="4" width="26" height="20" rx="7" fill="currentColor" opacity=".18"/>
+              <path d="M9 11.5h9.5a3.5 3.5 0 0 1 0 7H15l-4.5 3.5v-3.6A3.5 3.5 0 0 1 9 11.5Z" fill="currentColor"/>
+              <circle cx="21.5" cy="23.5" r="4.5" fill="#0b0d17" stroke="currentColor" stroke-width="1.8"/>
+              <path d="m19.7 23.6 1.3 1.2 2.2-2.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+          <span class="brand-name">dis<span>mcp</span></span>
+          <span class="brand-tag">Docs</span>
+        </a>
+        <div class="doc-top-links">
+          <a href="/">Home</a>
+          <a href="/docs/" aria-current="page">Docs</a>
+          <a href="/terms/" class="hide-mobile">Terms</a>
+          <a href="/privacy/" class="hide-mobile">Privacy</a>
+          <a href="https://github.com/devbeni/dismcp" target="_blank" rel="noopener noreferrer" class="hide-mobile">GitHub ↗</a>
+          <a class="btn btn-primary" href="/#login">Connect Discord</a>
+        </div>
+      </nav>
+    </header>
+
+    <div class="container doc-layout">
+      <aside class="doc-sidebar" aria-label="On this page">
+        <div class="side-group">
+          <p class="side-title">Guide</p>
+          <ul class="side-links">
+            <li><a href="#overview">Overview</a></li>
+            <li><a href="#quick-start">Quick start</a></li>
+            <li><a href="#connect">Connect your Discord</a></li>
+            <li><a href="#clients">Client setup</a></li>
+            <li><a href="#authentication">Authentication</a></li>
+          </ul>
+        </div>
+        <div class="side-group">
+          <p class="side-title">Reference</p>
+          <ul class="side-links">
+            <li><a href="#tools">Tools (53)</a></li>
+            <li><a href="#api">HTTP API</a></li>
+            <li><a href="#self-hosting">Self-hosting</a></li>
+            <li><a href="#privacy">Privacy &amp; security</a></li>
+            <li><a href="#troubleshooting">Troubleshooting</a></li>
+          </ul>
+        </div>
+        <div class="side-group">
+          <p class="side-title">Legal</p>
+          <ul class="side-links">
+            <li><a href="/terms/">Terms of Service</a></li>
+            <li><a href="/privacy/">Privacy Policy</a></li>
+            <li><a href="/#login">Login page</a></li>
+            <li><a href="/#faq">FAQ</a></li>
+          </ul>
+        </div>
+      </aside>
+
+      <main class="doc-content">
+        <p class="doc-kicker">Documentation</p>
+        <h1>Set up dismcp in a few minutes.</h1>
+        <p class="doc-lead">
+          Everything you need to connect your Discord account to an AI agent: sign in, paste a config,
+          understand authentication, and call any of the 53 tools. Built for a server that stores nothing.
+        </p>
+        <ul class="doc-meta">
+          <li>Server: <code>https://dismcp.devbeni.lol</code></li>
+          <li>Transport: Streamable HTTP</li>
+          <li>Tools: 53</li>
+          <li>License: MIT</li>
+        </ul>
+
+        <section id="overview">
+          <h2>Overview</h2>
+          <p>
+            <strong>dismcp</strong> is an open-source, zero-storage remote <strong>Model Context Protocol</strong>
+            server for Discord. It runs on Cloudflare Workers and sits between your MCP client and the official
+            Discord REST API (<code>https://discord.com/api/v10</code>).
+          </p>
+          <pre><code>MCP client ──(HTTPS + your Discord token on every request)──▶ dismcp Worker ──▶ discord.com/api/v10
+                                                                     │
+Login page in your browser ◀── token delivered once ── ephemeral QrSession (memory only)</code></pre>
+          <ul>
+            <li><strong>Raw data:</strong> every tool returns Discord's JSON response unmodified, plus server instructions that teach your agent how to use it.</li>
+            <li><strong>Your account, your token:</strong> the Worker reads the token from each request and never writes it down. There is no database, KV, R2, cookie or analytics.</li>
+            <li><strong>OAuth-style login:</strong> sign in with a one-time QR code scanned by the Discord mobile app, or paste a token as a fallback.</li>
+            <li><strong>Full REST coverage:</strong> account, guilds, channels, threads, messages, reactions, members, roles, moderation and a raw API escape hatch.</li>
+            <li><strong>Free and open source:</strong> MIT licensed, deployable on the Cloudflare Workers free plan.</li>
+          </ul>
+        </section>
+
+        <section id="quick-start">
+          <h2>Quick start</h2>
+          <ol class="doc-steps">
+            <li>
+              <strong>Open the login page</strong>
+              Go to <a href="/#login">dismcp.devbeni.lol/#login</a> and click <em>Connect your Discord</em>.
+            </li>
+            <li>
+              <strong>Sign in</strong>
+              Generate a QR code and scan it with the Discord mobile app, then approve on your phone. If QR is not
+              convenient, switch to <em>Use a token</em> and paste a Discord user token instead.
+            </li>
+            <li>
+              <strong>Copy your MCP config</strong>
+              The page shows ready-to-paste snippets for Claude Code, Cursor, VS Code, opencode and <code>mcp-remote</code>,
+              with your token already filled in.
+            </li>
+            <li>
+              <strong>Paste, reload and test</strong>
+              Add the snippet to your MCP client, restart or reload it, and ask your agent to call
+              <code>discord_get_me</code>.
+            </li>
+          </ol>
+          <div class="callout callout-green">
+            <span class="callout-icon" aria-hidden="true">0</span>
+            <p>
+              <strong>Nothing is stored on the server.</strong> The generated config contains your token and lives on
+              your machine. Treat it like a password. Prefer the header form over putting a token in a URL.
+            </p>
+          </div>
+        </section>
+
+        <section id="connect">
+          <h2>Connect your Discord</h2>
+          <h3>Option A: QR code (default)</h3>
+          <p>The login page runs Discord's remote-auth handshake for you:</p>
+          <ol>
+            <li>The Worker opens an outbound WebSocket to Discord's remote-auth gateway inside an ephemeral Durable Object.</li>
+            <li>It generates a one-time RSA-OAEP key pair in memory, proves possession of it, and shows the QR code Discord provides.</li>
+            <li>You open <strong>Discord on your phone</strong> and scan the code (on most versions: <em>Settings → Scan QR Code</em>, or the scanner on the login screen), then approve the login.</li>
+            <li>Discord sends back an encrypted token that only the one-time key can decrypt. The Worker hands it to your browser <strong>once</strong> when the page polls for the result, then clears it and closes the session.</li>
+          </ol>
+          <p>
+            Sessions expire automatically. If a QR code expires or is cancelled, click <em>New QR code</em>. A session is
+            single-use: once the token has been delivered, refreshing the status will not return it again.
+          </p>
+          <h3>Option B: Token fallback</h3>
+          <p>
+            On the login page choose <em>Use a token</em> and paste a Discord user token. The Worker validates it with
+            <code>GET /users/@me</code> and returns your raw profile JSON on success. The token stays in the page's
+            memory only: it is never written to <code>localStorage</code>, <code>sessionStorage</code>, cookies or the
+            server. Use <em>Clear token from this page</em> when you are done on a shared device.
+          </p>
+          <div class="callout callout-warn">
+            <span class="callout-icon" aria-hidden="true">!</span>
+            <p>
+              <strong>Account risk.</strong> Automating a Discord user account (a "self-bot") can violate Discord's
+              Terms of Service and may lead to warnings, restrictions or a permanent ban. dismcp is not affiliated with
+              Discord Inc. Use at your own risk; a throwaway account is sensible if you want to experiment.
+            </p>
+          </div>
+        </section>
+
+        <section id="clients">
+          <h2>Client setup</h2>
+          <p>
+            The MCP endpoint is <code>https://dismcp.devbeni.lol/mcp</code>. It speaks Streamable HTTP and is stateless:
+            every request carries your token, so there is no session to create and nothing to sign out of server-side.
+            Replace <code>&lt;YOUR_DISCORD_TOKEN&gt;</code> with the token from the login page.
+          </p>
+          <div class="callout">
+            <span class="callout-icon" aria-hidden="true">i</span>
+            <p>
+              <strong>Header vs URL.</strong> Sending the token in the <code>X-Discord-Token</code> (or
+              <code>Authorization: Bearer</code>) header is recommended. The <code>?token=</code> URL form works in
+              clients that cannot set headers, but URLs are more likely to end up in client or proxy logs.
+            </p>
+          </div>
+
+          <h3 id="client-claude-code">Claude Code (CLI)</h3>
+          <pre><code>claude mcp add --transport http dismcp https://dismcp.devbeni.lol/mcp --header "X-Discord-Token: &lt;YOUR_DISCORD_TOKEN&gt;"</code></pre>
+          <p>Run <code>claude mcp list</code> to confirm the server is registered, then start a new session.</p>
+
+          <h3 id="client-cursor">Cursor</h3>
+          <p>Add this to <code>.cursor/mcp.json</code> in your project, or <code>~/.cursor/mcp.json</code> for all projects:</p>
+          <pre><code>{
+  "mcpServers": {
+    "dismcp": {
+      "url": "https://dismcp.devbeni.lol/mcp",
+      "headers": {
+        "X-Discord-Token": "&lt;YOUR_DISCORD_TOKEN&gt;"
+      }
+    }
+  }
+}</code></pre>
+
+          <h3 id="client-vscode">VS Code</h3>
+          <p>Add this to <code>.vscode/mcp.json</code> in your workspace:</p>
+          <pre><code>{
+  "servers": {
+    "dismcp": {
+      "type": "http",
+      "url": "https://dismcp.devbeni.lol/mcp",
+      "headers": {
+        "X-Discord-Token": "&lt;YOUR_DISCORD_TOKEN&gt;"
+      }
+    }
+  }
+}</code></pre>
+
+          <h3 id="client-opencode">opencode</h3>
+          <p>Add this to <code>opencode.json</code>:</p>
+          <pre><code>{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "dismcp": {
+      "type": "remote",
+      "url": "https://dismcp.devbeni.lol/mcp",
+      "headers": {
+        "X-Discord-Token": "&lt;YOUR_DISCORD_TOKEN&gt;"
+      },
+      "enabled": true
+    }
+  }
+}</code></pre>
+
+          <h3 id="client-mcp-remote">stdio-only clients via mcp-remote</h3>
+          <p>If your client only supports stdio MCP servers, bridge to dismcp with <code>mcp-remote</code>:</p>
+          <pre><code>{
+  "mcpServers": {
+    "dismcp": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "https://dismcp.devbeni.lol/mcp",
+        "--header",
+        "X-Discord-Token: &lt;YOUR_DISCORD_TOKEN&gt;"
+      ]
+    }
+  }
+}</code></pre>
+
+          <h3 id="client-query">URL query fallback</h3>
+          <p>For clients that accept only a URL:</p>
+          <pre><code>https://dismcp.devbeni.lol/mcp?token=&lt;URL_ENCODED_DISCORD_TOKEN&gt;</code></pre>
+          <p>
+            <code>Authorization: Bearer &lt;YOUR_DISCORD_TOKEN&gt;</code> is also accepted anywhere you can set
+            headers. After editing a config, reload or restart your MCP client so it picks up the new server
+            definition.
+          </p>
+        </section>
+
+        <section id="authentication">
+          <h2>Authentication</h2>
+          <p>
+            dismcp has no accounts, sessions or API keys of its own. It authenticates to Discord with the token your
+            MCP client sends with every request. When several are present, the precedence is:
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Priority</th><th>Where</th><th>Format</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>1</td><td>Header</td><td><code>X-Discord-Token: &lt;token&gt;</code></td></tr>
+                <tr><td>2</td><td>Header</td><td><code>Authorization: Bearer &lt;token&gt;</code> or <code>Authorization: &lt;token&gt;</code></td></tr>
+                <tr><td>3</td><td>Query string</td><td><code>https://dismcp.devbeni.lol/mcp?token=&lt;token&gt;</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            The token is placed in the <code>Authorization</code> header of outbound Discord API calls for that single
+            request. It is never logged by the application, never written to Durable Object storage, and any
+            occurrence of it is redacted from error messages returned to the agent.
+          </p>
+          <h3>What happens without a token</h3>
+          <p>
+            The MCP handshake (<code>initialize</code>, <code>tools/list</code>) still works, so your client can
+            discover the server. Tool calls return an error result whose text tells the agent to send you to the login
+            page:
+          </p>
+          <pre><code>{
+  "isError": true,
+  "content": [{
+    "type": "text",
+    "text": "No Discord token was provided. ... Ask the user to open https://dismcp.devbeni.lol/#login and sign in ..."
+  }]
+}</code></pre>
+          <p>
+            The same guidance is returned when Discord rejects the token with HTTP 401 or 403. That way an agent
+            always knows how to get you back to a working connection.
+          </p>
+        </section>
+
+        <section id="tools">
+          <h2>Tools (53)</h2>
+          <p>
+            Tools return Discord's raw JSON response as pretty-printed text. Snowflake IDs are accepted as strings
+            (pass them as strings, never numbers). List tools accept pagination parameters such as <code>limit</code>,
+            <code>before</code>, <code>after</code> and <code>around</code>. Successful <code>204 No Content</code>
+            responses are represented as <code>{"ok":true,"status":204}</code>.
+          </p>
+
+          <div class="tool-group">
+            <h3 id="tool-account">Account &amp; relationships <span class="tool-count">9</span></h3>
+            <ul class="tool-items">
+              <li>discord_get_me</li>
+              <li>discord_get_user</li>
+              <li>discord_list_guilds</li>
+              <li>discord_list_dms</li>
+              <li>discord_create_dm</li>
+              <li>discord_list_relationships</li>
+              <li>discord_send_friend_request</li>
+              <li>discord_remove_relationship</li>
+              <li>discord_get_invite</li>
+            </ul>
+          </div>
+
+          <div class="tool-group">
+            <h3 id="tool-guilds">Guilds <span class="tool-count">13</span></h3>
+            <ul class="tool-items">
+              <li>discord_get_guild</li>
+              <li>discord_modify_guild</li>
+              <li>discord_list_guild_channels</li>
+              <li>discord_list_guild_members</li>
+              <li>discord_search_guild_members</li>
+              <li>discord_get_guild_member</li>
+              <li>discord_list_guild_roles</li>
+              <li>discord_list_guild_emojis</li>
+              <li>discord_list_guild_invites</li>
+              <li>discord_list_guild_bans</li>
+              <li>discord_get_guild_ban</li>
+              <li>discord_get_guild_audit_log</li>
+              <li>discord_list_active_threads</li>
+            </ul>
+          </div>
+
+          <div class="tool-group">
+            <h3 id="tool-channels">Channels &amp; threads <span class="tool-count">11</span></h3>
+            <ul class="tool-items">
+              <li>discord_get_channel</li>
+              <li>discord_create_guild_channel</li>
+              <li>discord_modify_channel</li>
+              <li>discord_delete_channel</li>
+              <li>discord_create_invite</li>
+              <li>discord_list_pins</li>
+              <li>discord_pin_message</li>
+              <li>discord_unpin_message</li>
+              <li>discord_start_thread</li>
+              <li>discord_join_thread</li>
+              <li>discord_leave_thread</li>
+            </ul>
+          </div>
+
+          <div class="tool-group">
+            <h3 id="tool-messages">Messages <span class="tool-count">10</span></h3>
+            <ul class="tool-items">
+              <li>discord_get_messages</li>
+              <li>discord_get_message</li>
+              <li>discord_search_messages</li>
+              <li>discord_send_message</li>
+              <li>discord_edit_message</li>
+              <li>discord_delete_message</li>
+              <li>discord_add_reaction</li>
+              <li>discord_remove_own_reaction</li>
+              <li>discord_list_reactions</li>
+              <li>discord_trigger_typing</li>
+            </ul>
+          </div>
+
+          <div class="tool-group">
+            <h3 id="tool-moderation">Members, roles &amp; moderation <span class="tool-count">9</span></h3>
+            <ul class="tool-items">
+              <li>discord_modify_guild_member</li>
+              <li>discord_kick_member</li>
+              <li>discord_ban_member</li>
+              <li>discord_unban_member</li>
+              <li>discord_add_member_role</li>
+              <li>discord_remove_member_role</li>
+              <li>discord_create_role</li>
+              <li>discord_modify_role</li>
+              <li>discord_delete_role</li>
+            </ul>
+          </div>
+
+          <div class="tool-group">
+            <h3 id="tool-raw">Escape hatch <span class="tool-count">1</span></h3>
+            <ul class="tool-items">
+              <li>discord_api_request</li>
+            </ul>
+            <p class="tool-note">
+              <code>discord_api_request</code> takes a <code>method</code> (GET, POST, PUT, PATCH or DELETE), a
+              <code>path</code> relative to <code>https://discord.com/api/v10</code> (for example
+              <code>/users/@me/guilds</code>), and optional <code>body</code> and <code>query</code>. It still returns
+              raw JSON and still stores nothing.
+            </p>
+          </div>
+
+          <h3>Example tool call (JSON-RPC over HTTP)</h3>
+          <pre><code>curl -s https://dismcp.devbeni.lol/mcp \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -H "X-Discord-Token: &lt;YOUR_DISCORD_TOKEN&gt;" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+      "name": "discord_get_messages",
+      "arguments": { "channel_id": "123456789012345678", "limit": 10 }
+    }
+  }'</code></pre>
+          <p>
+            The JSON-RPC response arrives as server-sent events (<code>text/event-stream</code>) containing the raw
+            Discord message array.
+          </p>
+        </section>
+
+        <section id="api">
+          <h2>HTTP API reference</h2>
+          <p>
+            All endpoints are served from <code>https://dismcp.devbeni.lol</code>. JSON responses include
+            <code>Cache-Control: no-store</code>. Errors use a JSON body of the form <code>{"error":"..."}</code>
+            with an appropriate HTTP status.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Method</th><th>Path</th><th>Purpose</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><span class="method method-get">GET</span></td><td><code>/health</code></td><td>Liveness check</td></tr>
+                <tr><td><span class="method method-post">POST</span></td><td><code>/api/qr/start</code></td><td>Start a QR login session</td></tr>
+                <tr><td><span class="method method-get">GET</span></td><td><code>/api/qr/status?id=…</code></td><td>Poll a QR login; returns the token once</td></tr>
+                <tr><td><span class="method method-post">POST</span></td><td><code>/api/qr/cancel?id=…</code></td><td>Cancel a QR login session</td></tr>
+                <tr><td><span class="method method-post">POST</span></td><td><code>/api/token/validate</code></td><td>Validate a pasted token</td></tr>
+                <tr><td><span class="method method-post">POST</span></td><td><code>/mcp</code></td><td>MCP Streamable HTTP endpoint</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3 id="api-health"><span class="method method-get">GET</span> /health</h3>
+          <pre><code>GET /health
+
+200 OK
+{"ok":true,"service":"dismcp","storage":"none"}</code></pre>
+
+          <h3 id="api-qr-start"><span class="method method-post">POST</span> /api/qr/start</h3>
+          <p>
+            Creates a new ephemeral login session (a random unique Durable Object ID), connects to Discord's
+            remote-auth gateway, performs the RSA handshake and waits for the QR code. No request body is required.
+            Expect this call to take up to about 20 seconds if Discord is slow.
+          </p>
+          <pre><code>POST /api/qr/start
+
+200 OK
+{
+  "id": "5b5957b1…",
+  "status": "pending",
+  "qr_url": "https://discord.com/ra/…",
+  "qr_svg": "&lt;svg xmlns=\"http://www.w3.org/2000/svg\" …&gt;…&lt;/svg&gt;",
+  "expires_at": 1797588263623
+}</code></pre>
+          <p>
+            <code>status</code> is one of <code>starting</code>, <code>pending</code>, <code>scanned</code>,
+            <code>ready</code>, <code>expired</code>, <code>cancelled</code> or <code>error</code>. On a gateway
+            failure the response still has HTTP 200 and <code>status</code> is <code>error</code> with an
+            <code>error</code> message. Keep <code>id</code> secret while the session is alive: it is the key used to
+            poll the result.
+          </p>
+
+          <h3 id="api-qr-status"><span class="method method-get">GET</span> /api/qr/status?id=&lt;session_id&gt;</h3>
+          <p>
+            Returns the current snapshot: <code>status</code>, <code>qr_url</code>, <code>qr_svg</code>,
+            <code>user</code> (once scanned), <code>error</code> and <code>expires_at</code>. When the login is
+            approved the response is:
+          </p>
+          <pre><code>200 OK
+{
+  "status": "ready",
+  "user": { "id": "…", "discriminator": "0", "avatar": "…", "username": "…" },
+  "token": "&lt;DISCORD_TOKEN&gt;",
+  "expires_at": 1797588263623
+}</code></pre>
+          <p>
+            This is the <strong>only</strong> time the token is returned. The session clears it immediately; later
+            polls return <code>status: "expired"</code> with "Login result was already delivered. Start a new login."
+            An invalid or missing <code>id</code> returns <code>400 {"error":"Invalid or missing session id."}</code>.
+          </p>
+
+          <h3 id="api-qr-cancel"><span class="method method-post">POST</span> /api/qr/cancel?id=&lt;session_id&gt;</h3>
+          <p>
+            Stops the WebSocket, clears any token and returns the session snapshot with
+            <code>status: "cancelled"</code>.
+          </p>
+
+          <h3 id="api-token-validate"><span class="method method-post">POST</span> /api/token/validate</h3>
+          <p>
+            Body: <code>{"token":"&lt;DISCORD_TOKEN&gt;"}</code> (maximum 64 KiB request body). The Worker calls
+            <code>GET https://discord.com/api/v10/users/@me</code> with the token and returns Discord's raw profile
+            JSON on success. A missing token returns <code>400</code>; an invalid or expired token returns
+            <code>401 {"error":"Discord rejected that token. …"}</code>. The token is never echoed back.
+          </p>
+          <pre><code>POST /api/token/validate
+Content-Type: application/json
+
+{"token":"&lt;DISCORD_TOKEN&gt;"}
+
+200 OK
+{ "id": "…", "username": "…", "global_name": "…", "avatar": "…", "…": "…" }</code></pre>
+
+          <h3 id="api-mcp"><span class="method method-post">POST</span> /mcp</h3>
+          <p>
+            The MCP endpoint (Streamable HTTP, JSON-RPC 2.0). Authenticate every request with
+            <code>X-Discord-Token</code>, <code>Authorization</code> or <code>?token=</code> as described in
+            <a href="#authentication">Authentication</a>. Supported methods include <code>initialize</code>,
+            <code>tools/list</code> and <code>tools/call</code>.
+          </p>
+          <pre><code>POST /mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+X-Discord-Token: &lt;YOUR_DISCORD_TOKEN&gt;
+
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"my-agent","version":"1.0"}}}</code></pre>
+          <p>
+            CORS preflight requests from browser origins are restricted to <code>dismcp.devbeni.lol</code>,
+            <code>localhost</code> and <code>127.0.0.1</code>; non-browser MCP clients are not affected.
+          </p>
+        </section>
+
+        <section id="self-hosting">
+          <h2>Self-hosting</h2>
+          <p>
+            dismcp is designed to be self-hosted. You need a Cloudflare account, a domain managed by Cloudflare, and
+            Node.js 22.19 or newer (Wrangler's minimum; a current LTS release is recommended).
+          </p>
+          <pre><code>git clone https://github.com/devbeni/dismcp.git
+cd dismcp
+npm install
+npx wrangler login
+npx wrangler deploy</code></pre>
+          <h3>Configuration in <code>wrangler.jsonc</code></h3>
+          <ul>
+            <li><code>name</code>: Worker name (default <code>dismcp</code>).</li>
+            <li><code>main</code>: <code>src/index.ts</code>.</li>
+            <li><code>assets</code>: serves <code>./public</code> through the <code>ASSETS</code> binding, routed through the Worker first.</li>
+            <li><code>durable_objects</code> and <code>migrations</code>: the ephemeral <code>QrSession</code> class bound as <code>QR_SESSION</code>.</li>
+            <li><code>routes</code>: the custom domain <code>dismcp.devbeni.lol</code>. Change it to your own domain, or remove the array to use <code>workers.dev</code>.</li>
+            <li><code>observability</code>: disabled, so Cloudflare Workers Logs does not collect invocation logs.</li>
+          </ul>
+          <p>
+            If you host on a different domain, update <code>LOGIN_URL</code> in <code>src/auth.ts</code> and
+            <code>allowedOriginHostnames</code> in <code>src/index.ts</code> so agent guidance and CORS point at your
+            deployment.
+          </p>
+          <h3>Local development</h3>
+          <pre><code>npm run dev        # wrangler dev on http://localhost:8787
+npm test           # vitest unit tests
+npm run typecheck  # tsc --noEmit</code></pre>
+          <p>
+            The Durable Object runs locally with Durable Object storage unused. QR login needs outbound network access
+            to <code>remote-auth-gateway.discord.gg</code> and <code>discord.com</code>.
+          </p>
+          <div class="callout callout-green">
+            <span class="callout-icon" aria-hidden="true">$</span>
+            <p>
+              <strong>Free tier friendly.</strong> The Worker is stateless and the only Durable Object holds memory
+              for the length of a QR login (a few minutes at most), writing nothing to storage.
+            </p>
+          </div>
+        </section>
+
+        <section id="privacy">
+          <h2>Privacy &amp; security</h2>
+          <p>
+            dismcp's core promise is <strong>zero storage</strong>. The full legal text is in the
+            <a href="/privacy/">Privacy Policy</a>; here is the engineering summary.
+          </p>
+          <ul>
+            <li><strong>No data stores:</strong> no D1, KV, R2, Queues, Analytics Engine or Durable Object storage writes.</li>
+            <li><strong>No tracking:</strong> no cookies, no <code>localStorage</code> or <code>sessionStorage</code>, no analytics, no ads, no third-party scripts or fonts.</li>
+            <li><strong>No application logs:</strong> the Worker does not log tokens, headers, URLs or Discord payloads, and Workers Logs is disabled in <code>wrangler.jsonc</code>.</li>
+            <li><strong>Ephemeral login:</strong> the QR session's WebSocket, RSA keys and token exist only in memory; the token is delivered once and cleared.</li>
+            <li><strong>Per-request token:</strong> each MCP request's token is used for that Discord API call and then discarded. Error messages are scrubbed of the token before being returned.</li>
+            <li><strong>Defensive defaults:</strong> strict Content-Security-Policy, <code>X-Frame-Options: DENY</code>, <code>Referrer-Policy: no-referrer</code>, <code>Cache-Control: no-store</code> on API and MCP responses, a 64 KiB request body cap, raw-path validation and CORS origin restrictions for browser clients.</li>
+          </ul>
+          <div class="callout">
+            <span class="callout-icon" aria-hidden="true">i</span>
+            <p>
+              <strong>Hosting providers still see traffic.</strong> Like any hosted service, Cloudflare and Discord
+              process standard network metadata (such as IP addresses and request timing) to deliver requests, under
+              their own policies. dismcp does not add any collection on top of that. See the
+              <a href="/privacy/">Privacy Policy</a> for details.
+            </p>
+          </div>
+        </section>
+
+        <section id="troubleshooting">
+          <h2>Troubleshooting</h2>
+
+          <h3>My client says "No Discord token was provided"</h3>
+          <ul>
+            <li>Make sure the token is sent with <strong>every</strong> request as <code>X-Discord-Token</code>, <code>Authorization</code> or <code>?token=</code>.</li>
+            <li>Check the config key for headers: in JSON configs it is <code>"headers"</code> nested inside the server entry, not a top-level field.</li>
+            <li>Restart or reload your MCP client after editing its config.</li>
+            <li>Test the server directly with the <code>curl</code> example in <a href="#tools">Tools</a> or temporarily use the URL query form to isolate the problem.</li>
+          </ul>
+
+          <h3>Discord rejected the request (HTTP 401)</h3>
+          <p>
+            The token is missing, mistyped, expired or was invalidated (for example by changing your Discord password
+            or logging out everywhere). Sign in again at <a href="/#login">/#login</a> and replace the token in your
+            MCP config. Never commit configs that contain a token.
+          </p>
+
+          <h3>Discord rate limit hit (HTTP 429)</h3>
+          <p>
+            The tool error includes Discord's <code>retry_after</code> value. dismcp automatically retries up to two
+            times when the wait is 5 seconds or less; longer waits are returned to the agent so it can pause. Avoid
+            firing many tool calls in parallel.
+          </p>
+
+          <h3>QR code expired, cancelled or handshake error</h3>
+          <ul>
+            <li>Click <em>New QR code</em> on the login page (expired codes cannot be reused).</li>
+            <li>Keep the login page open while the session is active so polling can deliver the token.</li>
+            <li>Confirm the login on the same Discord account on your phone; choosing "cancel" on the phone cancels the session.</li>
+            <li>If QR keeps failing, switch to the <em>Use a token</em> tab. Nothing is stored either way.</li>
+          </ul>
+
+          <h3>"Login result was already delivered"</h3>
+          <p>
+            A QR session returns its token exactly once. If the page was reloaded or the token was not copied into your
+            client, start a new QR login from the page.
+          </p>
+
+          <h3>Tools do not appear in my MCP client</h3>
+          <ul>
+            <li>Confirm the client supports Streamable HTTP MCP servers; if it only supports stdio, use the <a href="#client-mcp-remote">mcp-remote</a> bridge.</li>
+            <li>Check that the URL ends in <code>/mcp</code> and has no trailing slash.</li>
+            <li>Reload the MCP server in your client. <code>tools/list</code> should return 53 tools.</li>
+          </ul>
+
+          <h3>Browser client blocked by CORS</h3>
+          <p>
+            Browser origins other than <code>dismcp.devbeni.lol</code>, <code>localhost</code> and
+            <code>127.0.0.1</code> are rejected during preflight. Use a non-browser MCP client, or add your origin to
+            <code>allowedOriginHostnames</code> in <code>src/index.ts</code> if you self-host.
+          </p>
+
+          <h3>Wrangler refuses to run</h3>
+          <p>
+            Recent Wrangler releases require Node.js 22.19.0 or newer. Update Node to a current LTS release and run
+            <code>npx wrangler deploy</code> again.
+          </p>
+        </section>
+
+        <nav class="doc-next" aria-label="More pages">
+          <a href="/#login">
+            <span>Connect</span>
+            <strong>Open the login page →</strong>
+          </a>
+          <a href="/privacy/">
+            <span>Legal</span>
+            <strong>Privacy Policy →</strong>
+          </a>
+          <a href="/terms/">
+            <span>Legal</span>
+            <strong>Terms of Service →</strong>
+          </a>
+        </nav>
+      </main>
+    </div>
+
+    <footer class="doc-footer">
+      <div class="container doc-footer-inner">
+        <span>© 2026 devbeni · MIT License · Not affiliated with Discord Inc.</span>
+        <div class="doc-footer-links">
+          <a href="/">Home</a>
+          <a href="/docs/">Docs</a>
+          <a href="/terms/">Terms</a>
+          <a href="/privacy/">Privacy</a>
+          <a href="https://github.com/devbeni/dismcp" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+        </div>
+      </div>
+    </footer>
+
+    <script src="/docs.js" defer></script>
+  </body>
+</html>

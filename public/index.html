@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>dismcp — Your Discord, in your agent's hands</title>
+    <meta name="description" content="dismcp is an open-source, zero-storage remote MCP server for Discord. Sign in with a QR code, copy your config, and let your agent use Discord through the official REST API.">
+    <meta name="theme-color" content="#0b0d17">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <div class="bg-effects" aria-hidden="true"></div>
+
+    <header class="site-header">
+      <nav class="nav container" aria-label="Main navigation">
+        <a class="brand" href="#top" aria-label="dismcp home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" width="26" height="26" fill="none">
+              <rect x="3" y="4" width="26" height="20" rx="7" fill="currentColor" opacity=".18"/>
+              <path d="M9 11.5h9.5a3.5 3.5 0 0 1 0 7H15l-4.5 3.5v-3.6A3.5 3.5 0 0 1 9 11.5Z" fill="currentColor"/>
+              <circle cx="21.5" cy="23.5" r="4.5" fill="#0b0d17" stroke="currentColor" stroke-width="1.8"/>
+              <path d="m19.7 23.6 1.3 1.2 2.2-2.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+          <span class="brand-name">dis<span>mcp</span></span>
+        </a>
+        <div class="nav-links">
+          <a href="#features">Features</a>
+          <a href="#tools">Tools</a>
+          <a href="/docs/">Docs</a>
+          <a href="#privacy">Privacy</a>
+          <a href="https://github.com/devbeni/dismcp" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a>
+        </div>
+        <a class="btn btn-small btn-primary" href="#login">Connect Discord</a>
+      </nav>
+    </header>
+
+    <main id="top">
+      <section class="hero container">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="pulse-dot" aria-hidden="true"></span> Open source · Zero storage · Free on Cloudflare Workers</p>
+          <h1>Your Discord,<br><span class="gradient-text">in your agent's hands.</span></h1>
+          <p class="lead">
+            dismcp is a remote <strong>Model Context Protocol</strong> server that lets any AI agent read and manage
+            your Discord through the official REST API — using your own account, your own token, and
+            <strong>zero server-side storage</strong>.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary btn-large" href="#login">Connect your Discord</a>
+            <a class="btn btn-ghost btn-large" href="https://github.com/devbeni/dismcp" target="_blank" rel="noopener noreferrer">View source <span aria-hidden="true">↗</span></a>
+          </div>
+          <ul class="hero-stats" aria-label="Highlights">
+            <li><strong>53</strong><span>Discord tools</span></li>
+            <li><strong>Raw</strong><span>Discord JSON</span></li>
+            <li><strong>0</strong><span>bytes stored</span></li>
+            <li><strong>MIT</strong><span>open source</span></li>
+          </ul>
+        </div>
+
+        <div class="hero-visual" aria-hidden="true">
+          <div class="visual-card consent-mini">
+            <div class="mini-head">
+              <span class="mini-logo">d</span>
+              <span class="mini-arrow">→</span>
+              <span class="mini-discord">D</span>
+              <span class="mini-pill">OAuth-style</span>
+            </div>
+            <p class="mini-title">Authorize dismcp</p>
+            <p class="mini-sub">Agent access to your Discord account</p>
+            <div class="mini-perm"><span class="tick"></span> Read servers, channels &amp; messages</div>
+            <div class="mini-perm"><span class="tick"></span> Send &amp; manage as you</div>
+            <div class="mini-perm"><span class="tick"></span> Zero storage on the server</div>
+            <div class="mini-footer"><span class="mini-qr"></span><span>Scan with Discord mobile</span></div>
+          </div>
+
+          <div class="visual-card terminal-mini">
+            <div class="term-dots"><i></i><i></i><i></i><span>agent · dismcp</span></div>
+            <pre class="term-body"><span class="t-muted">$</span> claude mcp add dismcp <span class="t-accent">\</span>
+  <span class="t-accent">--header</span> <span class="t-green">"Authorization: Bearer ••••"</span>
+<span class="t-muted">→</span> tool: <span class="t-blue">discord_list_guilds</span>
+<span class="t-muted">←</span> [
+  { <span class="t-green">"name"</span>: <span class="t-green">"My Server"</span>, <span class="t-green">"id"</span>: <span class="t-green">"123…"</span> }
+]</pre>
+          </div>
+        </div>
+      </section>
+
+      <section id="login" class="section login-section">
+        <div class="container">
+          <div class="section-head">
+            <p class="kicker">Connect</p>
+            <h2>Sign in. Copy config. Ship.</h2>
+            <p>An OAuth-style consent flow for your agent. Scan a QR code with Discord, or paste a token if QR isn't convenient. Nothing is stored.</p>
+          </div>
+
+          <div class="oauth-shell" id="oauth-shell">
+            <div class="oauth-pane oauth-info">
+              <div class="consent-brand">
+                <span class="consent-app">
+                  <span class="brand-mark" aria-hidden="true">
+                    <svg viewBox="0 0 32 32" width="22" height="22" fill="none">
+                      <rect x="3" y="4" width="26" height="20" rx="7" fill="currentColor" opacity=".18"/>
+                      <path d="M9 11.5h9.5a3.5 3.5 0 0 1 0 7H15l-4.5 3.5v-3.6A3.5 3.5 0 0 1 9 11.5Z" fill="currentColor"/>
+                      <circle cx="21.5" cy="23.5" r="4.5" fill="#0b0d17" stroke="currentColor" stroke-width="1.8"/>
+                      <path d="m19.7 23.6 1.3 1.2 2.2-2.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                  </span>
+                  dismcp
+                </span>
+                <span class="consent-link" aria-hidden="true">→</span>
+                <span class="consent-scope">Discord account</span>
+              </div>
+              <h3>Authorize dismcp</h3>
+              <p class="oauth-desc">
+                An agent you connect will be able to act as your Discord account. You choose when to connect, and your token lives only in your MCP client configuration.
+              </p>
+              <ul class="scope-list">
+                <li>
+                  <span class="scope-check" aria-hidden="true"></span>
+                  <div><strong>Read your Discord</strong><span>Servers, channels, messages, members, roles and your profile.</span></div>
+                </li>
+                <li>
+                  <span class="scope-check" aria-hidden="true"></span>
+                  <div><strong>Act as you</strong><span>Send messages, react, manage channels, roles and moderation.</span></div>
+                </li>
+                <li>
+                  <span class="scope-check" aria-hidden="true"></span>
+                  <div><strong>Nothing stored</strong><span>No database, no logs of your token, no analytics — ever.</span></div>
+                </li>
+              </ul>
+              <div class="zero-storage-callout">
+                <span class="shield" aria-hidden="true"></span>
+                <div>
+                  <strong>Zero storage by design</strong>
+                  <span>Your token goes from this page into your MCP config, and from your MCP client to Discord through dismcp. It is never saved on the server.</span>
+                </div>
+              </div>
+              <p class="oauth-legal">
+                By continuing you agree to the <a href="/terms/">Terms of Service</a> and acknowledge the
+                <a href="/privacy/">Privacy Policy</a>. User-account automation may violate Discord's Terms of Service.
+                Use at your own risk. <a href="#faq">Read the FAQ</a>.
+              </p>
+            </div>
+
+            <div class="oauth-pane oauth-action">
+              <div id="auth-panel">
+                <div class="auth-tabs" role="tablist" aria-label="Login method">
+                  <button class="auth-tab is-active" id="tab-qr" role="tab" aria-selected="true" aria-controls="panel-qr" type="button">QR code</button>
+                  <button class="auth-tab" id="tab-token" role="tab" aria-selected="false" aria-controls="panel-token" tabindex="-1" type="button">Use a token</button>
+                </div>
+
+                <div id="panel-qr" role="tabpanel" aria-labelledby="tab-qr" class="auth-panel">
+                  <div id="qr-idle" class="qr-stage">
+                    <div class="qr-placeholder" aria-hidden="true">
+                      <span class="qr-corner tl"></span><span class="qr-corner tr"></span>
+                      <span class="qr-corner bl"></span><span class="qr-corner br"></span>
+                      <span class="qr-cursor">D</span>
+                    </div>
+                    <p class="qr-copy">A QR code is generated by Discord, encrypted to a one-time key, and shown here for a couple of minutes. You confirm the login on your phone.</p>
+                    <button id="qr-start" class="btn btn-primary btn-block" type="button">Generate QR code</button>
+                  </div>
+
+                  <div id="qr-active" class="qr-stage" hidden>
+                    <div class="qr-frame">
+                      <img id="qr-image" alt="Discord login QR code" width="248" height="248">
+                    </div>
+                    <div id="qr-status" class="qr-status" role="status" aria-live="polite">Connecting to Discord…</div>
+                    <p class="hint" id="qr-hint">
+                      Open Discord on your phone → <strong>Settings → Scan QR Code</strong> (or the scanner on the login screen), then scan this code and confirm on your phone.
+                    </p>
+                    <div class="qr-actions">
+                      <button id="qr-cancel" class="btn btn-ghost" type="button">Cancel</button>
+                      <button id="qr-restart" class="btn btn-secondary" type="button" hidden>New QR code</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="panel-token" role="tabpanel" aria-labelledby="tab-token" class="auth-panel" hidden>
+                  <label class="field-label" for="token-input">Discord user token</label>
+                  <div class="token-field">
+                    <input id="token-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your Discord token" aria-describedby="token-help">
+                    <button id="token-toggle" class="token-toggle" type="button" aria-label="Show token">Show</button>
+                  </div>
+                  <p id="token-help" class="hint">
+                    Fallback when QR doesn't work for you. The token stays only in this tab's memory while you're on this page, is validated against Discord, and is never stored or logged.
+                  </p>
+                  <button id="token-submit" class="btn btn-primary btn-block" type="button">Validate token &amp; continue</button>
+                </div>
+
+                <div id="auth-error" class="alert alert-error" role="alert" hidden></div>
+
+                <div class="oauth-foot">
+                  <span class="lock-dot" aria-hidden="true"></span> Zero storage · token never logged · dismcp is not affiliated with Discord
+                </div>
+              </div>
+
+              <div id="result-panel" hidden>
+                <div class="connected-head">
+                  <div class="avatar" id="user-avatar" aria-hidden="true">D</div>
+                  <div>
+                    <p class="success-label"><span class="success-dot" aria-hidden="true"></span> Connected</p>
+                    <h3 id="user-name">@username</h3>
+                    <p class="muted" id="user-id">ID</p>
+                  </div>
+                </div>
+
+                <div class="alert alert-warn">
+                  <strong>Keep this private.</strong> This token gives full access to your Discord account. Treat your config like a password and don't share it.
+                </div>
+
+                <div class="copy-grid">
+                  <div class="copy-row">
+                    <div class="copy-row-text">
+                      <span class="copy-label">MCP URL (token in query)</span>
+                      <code id="out-url"></code>
+                    </div>
+                    <button class="btn btn-small btn-secondary copy-btn" data-copy="out-url" type="button">Copy</button>
+                  </div>
+                  <div class="copy-row">
+                    <div class="copy-row-text">
+                      <span class="copy-label">Endpoint + header (recommended)</span>
+                      <code id="out-header"></code>
+                    </div>
+                    <button class="btn btn-small btn-secondary copy-btn" data-copy="out-header" type="button">Copy</button>
+                  </div>
+                </div>
+
+                <div class="snippet-head">
+                  <span class="copy-label">Client configuration</span>
+                </div>
+                <div class="snippet-tabs" role="tablist" aria-label="Client configuration snippets">
+                  <button class="snippet-tab is-active" data-snippet="claude" role="tab" aria-selected="true" type="button">Claude Code</button>
+                  <button class="snippet-tab" data-snippet="cursor" role="tab" aria-selected="false" type="button">Cursor</button>
+                  <button class="snippet-tab" data-snippet="vscode" role="tab" aria-selected="false" type="button">VS Code</button>
+                  <button class="snippet-tab" data-snippet="opencode" role="tab" aria-selected="false" type="button">opencode</button>
+                  <button class="snippet-tab" data-snippet="mcpremote" role="tab" aria-selected="false" type="button">mcp-remote</button>
+                </div>
+                <div class="code-wrap">
+                  <pre tabindex="0"><code id="snippet-code"></code></pre>
+                  <button id="copy-snippet" class="btn btn-small btn-secondary copy-float" type="button">Copy</button>
+                </div>
+
+                <div class="result-actions">
+                  <button id="clear-token" class="btn btn-ghost" type="button">Clear token from this page</button>
+                  <button id="new-login" class="btn btn-ghost" type="button">Sign in as someone else</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="features" class="section">
+        <div class="container">
+          <div class="section-head">
+            <p class="kicker">Why dismcp</p>
+            <h2>Everything your agent needs. Nothing you have to trust us with.</h2>
+            <p>Built as a thin, stateless bridge between MCP clients and the Discord REST API.</p>
+          </div>
+          <div class="feature-grid">
+            <article class="feature-card">
+              <span class="feature-icon icon-oauth" aria-hidden="true"></span>
+              <h3>OAuth-style login</h3>
+              <p>A consent screen that feels familiar: scan a QR code with the Discord mobile app, or paste a token as a fallback.</p>
+            </article>
+            <article class="feature-card">
+              <span class="feature-icon icon-tools" aria-hidden="true"></span>
+              <h3>53 Discord tools</h3>
+              <p>Messages, channels, threads, guilds, members, roles, moderation, invites, DMs, relationships — plus a raw API escape hatch.</p>
+            </article>
+            <article class="feature-card">
+              <span class="feature-icon icon-raw" aria-hidden="true"></span>
+              <h3>Raw data, straight through</h3>
+              <p>Every tool returns Discord's JSON unmodified, and the MCP instructions teach your agent how to use it.</p>
+            </article>
+            <article class="feature-card">
+              <span class="feature-icon icon-zero" aria-hidden="true"></span>
+              <h3>Zero storage</h3>
+              <p>No database, no KV, no R2, no analytics. The token is supplied with each request and never written down.</p>
+            </article>
+            <article class="feature-card">
+              <span class="feature-icon icon-open" aria-hidden="true"></span>
+              <h3>Open source, MIT</h3>
+              <p>Read every line, audit the flow, self-host on your own Cloudflare account, or contribute new tools.</p>
+            </article>
+            <article class="feature-card">
+              <span class="feature-icon icon-free" aria-hidden="true"></span>
+              <h3>Free on Cloudflare Workers</h3>
+              <p>Runs on the Workers free plan with a custom domain. No servers, no containers, no credit card required.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section id="tools" class="section">
+        <div class="container">
+          <div class="section-head">
+            <p class="kicker">Tool catalogue</p>
+            <h2>Full Discord REST coverage</h2>
+            <p>Every tool accepts string snowflake IDs, proxies to <code>discord.com/api/v10</code>, and returns the raw JSON response.</p>
+          </div>
+          <div class="tool-grid">
+            <article class="tool-card">
+              <header><h3>Account &amp; relationships</h3><span class="count">9</span></header>
+              <ul class="tool-list">
+                <li>discord_get_me</li><li>discord_get_user</li><li>discord_list_guilds</li>
+                <li>discord_list_dms</li><li>discord_create_dm</li><li>discord_list_relationships</li>
+                <li>discord_send_friend_request</li><li>discord_remove_relationship</li><li>discord_get_invite</li>
+              </ul>
+            </article>
+            <article class="tool-card">
+              <header><h3>Guilds</h3><span class="count">13</span></header>
+              <ul class="tool-list">
+                <li>discord_get_guild</li><li>discord_modify_guild</li><li>discord_list_guild_channels</li>
+                <li>discord_list_guild_members</li><li>discord_search_guild_members</li><li>discord_get_guild_member</li>
+                <li>discord_list_guild_roles</li><li>discord_list_guild_emojis</li><li>discord_list_guild_invites</li>
+                <li>discord_list_guild_bans</li><li>discord_get_guild_ban</li><li>discord_get_guild_audit_log</li>
+                <li>discord_list_active_threads</li>
+              </ul>
+            </article>
+            <article class="tool-card">
+              <header><h3>Channels &amp; threads</h3><span class="count">11</span></header>
+              <ul class="tool-list">
+                <li>discord_get_channel</li><li>discord_create_guild_channel</li><li>discord_modify_channel</li>
+                <li>discord_delete_channel</li><li>discord_create_invite</li><li>discord_list_pins</li>
+                <li>discord_pin_message</li><li>discord_unpin_message</li><li>discord_start_thread</li>
+                <li>discord_join_thread</li><li>discord_leave_thread</li>
+              </ul>
+            </article>
+            <article class="tool-card">
+              <header><h3>Messages</h3><span class="count">10</span></header>
+              <ul class="tool-list">
+                <li>discord_get_messages</li><li>discord_get_message</li><li>discord_search_messages</li>
+                <li>discord_send_message</li><li>discord_edit_message</li><li>discord_delete_message</li>
+                <li>discord_add_reaction</li><li>discord_remove_own_reaction</li><li>discord_list_reactions</li>
+                <li>discord_trigger_typing</li>
+              </ul>
+            </article>
+            <article class="tool-card">
+              <header><h3>Members, roles &amp; moderation</h3><span class="count">9</span></header>
+              <ul class="tool-list">
+                <li>discord_modify_guild_member</li><li>discord_kick_member</li><li>discord_ban_member</li>
+                <li>discord_unban_member</li><li>discord_add_member_role</li><li>discord_remove_member_role</li>
+                <li>discord_create_role</li><li>discord_modify_role</li><li>discord_delete_role</li>
+              </ul>
+            </article>
+            <article class="tool-card">
+              <header><h3>Escape hatch</h3><span class="count">1</span></header>
+              <ul class="tool-list">
+                <li>discord_api_request</li>
+              </ul>
+              <p class="tool-note">Call any other Discord REST endpoint at <code>/api/v10</code> with GET, POST, PUT, PATCH or DELETE. Still raw, still stateless.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section id="how" class="section">
+        <div class="container">
+          <div class="section-head">
+            <p class="kicker">How it works</p>
+            <h2>Three steps. One stateless hop.</h2>
+          </div>
+          <ol class="steps">
+            <li class="step">
+              <span class="step-num">01</span>
+              <h3>Sign in with Discord</h3>
+              <p>Generate a one-time QR code and scan it with the Discord mobile app, or paste a user token instead. The page receives your token once, over HTTPS, and keeps it only in memory.</p>
+            </li>
+            <li class="step">
+              <span class="step-num">02</span>
+              <h3>Copy your MCP config</h3>
+              <p>The page builds ready-to-paste configs for Claude Code, Cursor, VS Code, opencode or <code>mcp-remote</code>. The token lives in your client config, not on our servers.</p>
+            </li>
+            <li class="step">
+              <span class="step-num">03</span>
+              <h3>Let your agent work</h3>
+              <p>Each MCP request carries your token. dismcp calls <code>discord.com/api/v10</code> as you and hands the raw JSON back to your agent with usage instructions.</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section id="privacy" class="section">
+        <div class="container">
+          <div class="section-head">
+            <p class="kicker">Privacy</p>
+            <h2>Zero storage, in practice.</h2>
+            <p>This isn't a policy promise you have to take on faith — there is literally no storage binding in the Worker.</p>
+          </div>
+          <div class="privacy-grid">
+            <article class="privacy-card privacy-zero">
+              <h3>What dismcp stores</h3>
+              <p class="zero-big">Nothing.</p>
+              <ul class="check-list">
+                <li>No database, D1, KV or R2</li>
+                <li>No analytics or request logs of your token</li>
+                <li>No cookies, sessions or profiles</li>
+                <li>No copies of your messages, servers or friends</li>
+              </ul>
+            </article>
+            <article class="privacy-card">
+              <h3>What lives briefly in memory</h3>
+              <ul class="memory-list">
+                <li><strong>During QR login:</strong> an outbound WebSocket to Discord and a one-time RSA key pair exist in an ephemeral Durable Object. Nothing is written to its storage. The session ends on approval, cancellation, or timeout and the token is cleared after being returned once to your browser.</li>
+                <li><strong>During an MCP request:</strong> your token is read from the request header or URL, used for that Discord API call, and forgotten when the request ends.</li>
+                <li><strong>In your browser:</strong> the token stays in page memory only — never <code>localStorage</code> or <code>sessionStorage</code> — and disappears when you clear it or close the tab.</li>
+              </ul>
+            </article>
+          </div>
+          <div class="privacy-strip">
+            <code>ASSETS</code><span>static files</span>
+            <code>QR_SESSION</code><span>ephemeral memory only, no storage writes</span>
+            <code>DISCORD_TOKEN</code><span>per-request header / query, never logged</span>
+          </div>
+        </div>
+      </section>
+
+      <section id="faq" class="section">
+        <div class="container narrow">
+          <div class="section-head">
+            <p class="kicker">FAQ</p>
+            <h2>Questions, answered.</h2>
+          </div>
+          <div class="faq-list">
+            <details open>
+              <summary>Is dismcp really free?</summary>
+              <p>Yes. dismcp is open source under the MIT license and runs on the Cloudflare Workers free plan. You only need a Cloudflare account and a domain if you self-host.</p>
+            </details>
+            <details>
+              <summary>Do you store my token or messages?</summary>
+              <p>No. There is no database or storage binding in the Worker. The token rides along with each MCP request, is used to call Discord, and is never logged. The only stateful piece is the short-lived QR login object, which keeps everything in memory and writes nothing to storage.</p>
+            </details>
+            <details>
+              <summary>How does the QR login actually work?</summary>
+              <p>dismcp connects to Discord's remote-auth gateway, generates a one-time RSA-OAEP key pair, and shows you the QR code Discord provides. When you scan and confirm on your phone, Discord sends an encrypted token that only that ephemeral key can decrypt. The token is handed to your browser once and then cleared from memory.</p>
+            </details>
+            <details>
+              <summary>What if the QR code doesn't work for me?</summary>
+              <p>Switch to the <strong>Use a token</strong> tab and paste your Discord user token. It is validated against <code>GET /users/@me</code>, kept only in page memory, and used to generate the same configs. Neither option stores anything on the server.</p>
+            </details>
+            <details>
+              <summary>Is this safe for my Discord account?</summary>
+              <p>A user token grants full access to your account. Keep your config secret and clear the token from shared devices. Also note: automating a user account (a "selfbot") can violate Discord's Terms of Service and may result in account restrictions. Use at your own risk — a throwaway account is a sensible choice if you want to experiment.</p>
+            </details>
+            <details>
+              <summary>Which MCP clients work?</summary>
+              <p>Any client that supports remote Streamable HTTP MCP servers with custom headers or query parameters — for example Claude Code, Cursor, VS Code, opencode, or stdio-only clients via <code>mcp-remote</code>. The login page generates the exact snippet for each.</p>
+            </details>
+            <details>
+              <summary>Is dismcp affiliated with Discord?</summary>
+              <p>No. dismcp is an independent open-source project and is not endorsed by or affiliated with Discord Inc.</p>
+            </details>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div class="footer-brand">
+          <a class="brand" href="#top" aria-label="dismcp home">
+            <span class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 32 32" width="22" height="22" fill="none">
+                <rect x="3" y="4" width="26" height="20" rx="7" fill="currentColor" opacity=".18"/>
+                <path d="M9 11.5h9.5a3.5 3.5 0 0 1 0 7H15l-4.5 3.5v-3.6A3.5 3.5 0 0 1 9 11.5Z" fill="currentColor"/>
+                <circle cx="21.5" cy="23.5" r="4.5" fill="#0b0d17" stroke="currentColor" stroke-width="1.8"/>
+                <path d="m19.7 23.6 1.3 1.2 2.2-2.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+            <span class="brand-name">dis<span>mcp</span></span>
+          </a>
+          <p>Open-source Discord MCP server. Zero storage by design, free on Cloudflare Workers.</p>
+        </div>
+        <div class="footer-links">
+          <a href="#features">Features</a>
+          <a href="#tools">Tools</a>
+          <a href="/docs/">Docs</a>
+          <a href="#faq">FAQ</a>
+          <a href="/privacy/">Privacy Policy</a>
+          <a href="/terms/">Terms of Service</a>
+          <a href="https://github.com/devbeni/dismcp" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+      <div class="container footer-bottom">
+        <span>© 2026 devbeni · MIT License · Open source</span>
+        <span>Not affiliated with Discord Inc. · <a href="/docs/">Docs</a> · <a href="/privacy/">Privacy</a> · <a href="/terms/">Terms</a></span>
+      </div>
+    </footer>
+
+    <script src="/app.js" defer></script>
+  </body>
+</html>

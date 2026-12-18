@@ -51,7 +51,7 @@ export function base64UrlToBytes(input: string): Uint8Array {
 }
 
 export async function generateRsaKeyPair(): Promise<RsaKeyPair> {
-  const keyPair = await crypto.subtle.generateKey(
+  const keyPair = (await crypto.subtle.generateKey(
     {
       name: "RSA-OAEP",
       modulusLength: 2048,
@@ -60,9 +60,9 @@ export async function generateRsaKeyPair(): Promise<RsaKeyPair> {
     },
     true,
     ["encrypt", "decrypt"],
-  );
+  )) as CryptoKeyPair;
 
-  const spki = await crypto.subtle.exportKey("spki", keyPair.publicKey);
+  const spki = (await crypto.subtle.exportKey("spki", keyPair.publicKey)) as ArrayBuffer;
 
   return {
     publicKey: keyPair.publicKey,

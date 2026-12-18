@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Terms of Service — dismcp</title>
+    <meta name="description" content="dismcp Terms of Service: eligibility, acceptable use, Discord automation risk, third-party services, disclaimers and liability.">
+    <meta name="theme-color" content="#0b0d17">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/docs.css">
+  </head>
+  <body>
+    <header class="doc-top">
+      <nav class="container doc-nav" aria-label="Main navigation">
+        <a class="brand" href="/" aria-label="dismcp home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" width="24" height="24" fill="none">
+              <rect x="3" y="4" width="26" height="20" rx="7" fill="currentColor" opacity=".18"/>
+              <path d="M9 11.5h9.5a3.5 3.5 0 0 1 0 7H15l-4.5 3.5v-3.6A3.5 3.5 0 0 1 9 11.5Z" fill="currentColor"/>
+              <circle cx="21.5" cy="23.5" r="4.5" fill="#0b0d17" stroke="currentColor" stroke-width="1.8"/>
+              <path d="m19.7 23.6 1.3 1.2 2.2-2.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+          <span class="brand-name">dis<span>mcp</span></span>
+          <span class="brand-tag">Terms</span>
+        </a>
+        <div class="doc-top-links">
+          <a href="/">Home</a>
+          <a href="/docs/" class="hide-mobile">Docs</a>
+          <a href="/terms/" aria-current="page">Terms</a>
+          <a href="/privacy/" class="hide-mobile">Privacy</a>
+          <a href="https://github.com/devbeni/dismcp" target="_blank" rel="noopener noreferrer" class="hide-mobile">GitHub ↗</a>
+          <a class="btn btn-primary" href="/#login">Connect Discord</a>
+        </div>
+      </nav>
+    </header>
+
+    <div class="container doc-layout">
+      <aside class="doc-sidebar" aria-label="On this page">
+        <div class="side-group">
+          <p class="side-title">Terms of Service</p>
+          <ul class="side-links">
+            <li><a href="#acceptance">Acceptance</a></li>
+            <li><a href="#the-service">The service</a></li>
+            <li><a href="#eligibility">Eligibility</a></li>
+            <li><a href="#tokens">Your token &amp; security</a></li>
+            <li><a href="#acceptable-use">Acceptable use</a></li>
+            <li><a href="#automation-risk">Discord automation risk</a></li>
+            <li><a href="#third-parties">Third-party services</a></li>
+            <li><a href="#availability">Availability &amp; changes</a></li>
+            <li><a href="#intellectual-property">Intellectual property</a></li>
+            <li><a href="#warranties">Disclaimer of warranties</a></li>
+            <li><a href="#liability">Limitation of liability</a></li>
+            <li><a href="#indemnity">Indemnity</a></li>
+            <li><a href="#termination">Termination</a></li>
+            <li><a href="#changes">Changes to these Terms</a></li>
+            <li><a href="#law">Governing law</a></li>
+            <li><a href="#contact">Contact</a></li>
+          </ul>
+        </div>
+        <div class="side-group">
+          <p class="side-title">Legal &amp; help</p>
+          <ul class="side-links">
+            <li><a href="/privacy/">Privacy Policy</a></li>
+            <li><a href="/docs/">Documentation</a></li>
+            <li><a href="/#login">Login page</a></li>
+          </ul>
+        </div>
+      </aside>
+
+      <main class="doc-content legal-content">
+        <p class="doc-kicker">Legal</p>
+        <h1>Terms of Service</h1>
+        <p class="updated">Last updated: December 18, 2026</p>
+        <p class="doc-lead">
+          These Terms govern your use of the hosted dismcp service at
+          <a href="https://dismcp.devbeni.lol">dismcp.devbeni.lol</a>. Please read them carefully. If you do not agree,
+          do not use the service.
+        </p>
+
+        <div class="legal-box">
+          <strong>The short version:</strong> dismcp is free, open-source software provided as-is. You connect your own
+          Discord account with your own token. Using automation on a Discord user account may violate Discord's Terms of
+          Service and put your account at risk. We store nothing, promise no uptime, and are not affiliated with Discord.
+        </div>
+
+        <section id="acceptance">
+          <h2>1. Acceptance of these Terms</h2>
+          <p>
+            By accessing or using the hosted dismcp website, documentation, MCP endpoint or HTTP API (together, the
+            "Service"), you agree to be bound by these Terms of Service ("Terms"). If you use the Service on behalf of
+            an organisation, you confirm that you have authority to bind that organisation, and "you" includes it. If
+            you do not agree to these Terms, you must not use the Service.
+          </p>
+        </section>
+
+        <section id="the-service">
+          <h2>2. What dismcp is</h2>
+          <p>
+            dismcp is an open-source (MIT licensed) remote Model Context Protocol server that proxies requests to the
+            Discord REST API using credentials you supply. The hosted instance is operated by the project maintainer,
+            devbeni, as a free service. The Service is a stateless technical bridge: it does not create Discord
+            accounts, does not manage your Discord account and does not store your data.
+          </p>
+          <p>
+            dismcp is an independent project. It is <strong>not affiliated with, endorsed by, or sponsored by Discord
+            Inc.</strong> "Discord" is a trademark of Discord Inc.
+          </p>
+        </section>
+
+        <section id="eligibility">
+          <h2>3. Eligibility</h2>
+          <p>To use the Service you must:</p>
+          <ul>
+            <li>be at least the minimum age required to use Discord in your country (generally 13, or higher where local law requires);</li>
+            <li>have the legal capacity to enter into these Terms;</li>
+            <li>own or be authorised to use the Discord account whose token you supply; and</li>
+            <li>comply with Discord's Terms of Service, Community Guidelines and all applicable laws.</li>
+          </ul>
+        </section>
+
+        <section id="tokens">
+          <h2>4. Your token and account security</h2>
+          <p>
+            The Service uses a Discord user token that you provide. You are solely responsible for that token and for
+            all activity performed through it. Keep it secret: anyone with your token can access your Discord account.
+          </p>
+          <ul>
+            <li>Generated MCP configurations contain your token. Do not share them, publish them, or commit them to version control.</li>
+            <li>dismcp does not store your token, so it cannot recover, rotate or revoke it for you. To invalidate a token, use Discord's own account security controls (for example, changing your password).</li>
+            <li>The query-string authentication form (<code>?token=</code>) puts your token in a URL, which may be recorded by your MCP client, network equipment or hosting providers. Prefer the <code>X-Discord-Token</code> header whenever possible.</li>
+            <li>If you believe your token has been exposed, revoke it through Discord immediately and stop using any configuration that contains it.</li>
+          </ul>
+        </section>
+
+        <section id="acceptable-use">
+          <h2>5. Acceptable use</h2>
+          <p>You agree not to use the Service to:</p>
+          <ul>
+            <li>violate any law, regulation, or third-party right, including Discord's Terms of Service and Community Guidelines;</li>
+            <li>access any Discord account, server or channel that you are not authorised to access;</li>
+            <li>send spam, unsolicited bulk messages, harassment, malware or fraudulent content;</li>
+            <li>abuse, overload, disrupt or attempt to bypass rate limits or security controls of the Service, Discord or Cloudflare;</li>
+            <li>probe, scan or test the vulnerability of the Service or attempt to obtain another user's token or login session;</li>
+            <li>scrape or harvest data at scale, or resell, sublicense or misrepresent the Service as your own or as an official Discord service; or</li>
+            <li>use the Service in any way that could damage, disable or impair it for other users.</li>
+          </ul>
+          <p>
+            We may take reasonable technical measures to prevent abuse, and we may restrict or block access to the
+            hosted Service where we believe these rules have been broken.
+          </p>
+        </section>
+
+        <section id="automation-risk">
+          <h2>6. Discord automation risk</h2>
+          <div class="callout callout-warn">
+            <span class="callout-icon" aria-hidden="true">!</span>
+            <p>
+              <strong>Use at your own risk.</strong> Automating a Discord user account ("self-botting") or using
+              user-account tokens with third-party tools may violate Discord's Terms of Service. Discord may warn,
+              restrict, suspend or permanently terminate accounts that it considers abusive or automated.
+            </p>
+          </div>
+          <p>
+            You acknowledge that using the Service with your Discord account is your own decision and your own risk.
+            dismcp does not encourage or condone breaking Discord's rules. If you want to experiment, consider using a
+            separate test account, and review Discord's current Terms of Service before connecting an account you care
+            about. To the fullest extent permitted by law, we are not responsible for any action Discord takes against
+            your account.
+          </p>
+        </section>
+
+        <section id="third-parties">
+          <h2>7. Third-party services</h2>
+          <p>
+            The Service depends on and interacts with services we do not control, including Discord (REST API and
+            remote-auth gateway) and Cloudflare (hosting and edge infrastructure). Your use of those services is
+            governed by their own terms and privacy policies. We are not responsible for their availability, changes,
+            errors, data practices or decisions, including rate limits, API changes or account enforcement.
+          </p>
+          <p>
+            Source code is hosted on GitHub; visiting that repository is subject to GitHub's terms and privacy
+            statement.
+          </p>
+        </section>
+
+        <section id="availability">
+          <h2>8. Availability and changes</h2>
+          <p>
+            The Service is provided free of charge and on an <strong>"as available"</strong> basis. We do not offer
+            any service-level agreement, uptime guarantee or support commitment. We may modify, limit, suspend or
+            discontinue all or part of the hosted Service at any time, with or without notice, and we may change or
+            remove endpoints, tools or features. Because the source code is open, you are free to self-host it under
+            the MIT License.
+          </p>
+        </section>
+
+        <section id="intellectual-property">
+          <h2>9. Intellectual property</h2>
+          <p>
+            The dismcp source code is released under the MIT License; see the <code>LICENSE</code> file in the
+            repository for the full terms. The website's text, design and documentation are © 2026 devbeni, provided
+            for informational use with the Service. Nothing in these Terms grants you any right to use Discord's
+            trademarks, logos or other intellectual property beyond what Discord itself permits.
+          </p>
+        </section>
+
+        <section id="warranties">
+          <h2>10. Disclaimer of warranties</h2>
+          <p>
+            To the maximum extent permitted by applicable law, the Service is provided <strong>"as is"</strong> and
+            <strong>"as available"</strong>, without warranties of any kind, whether express, implied or statutory,
+            including implied warranties of merchantability, fitness for a particular purpose, title,
+            non-infringement, accuracy, security, or uninterrupted or error-free operation. We do not warrant that
+            the Service will meet your requirements, that Discord's API will remain compatible, or that any data
+            returned through the Service is accurate or complete.
+          </p>
+          <p>
+            Some jurisdictions do not allow the exclusion of certain warranties, so some of the above exclusions may
+            not apply to you. Nothing in these Terms affects mandatory rights you have as a consumer under the law of
+            your place of residence.
+          </p>
+        </section>
+
+        <section id="liability">
+          <h2>11. Limitation of liability</h2>
+          <p>
+            To the maximum extent permitted by applicable law, devbeni and contributors to dismcp will not be liable
+            for any indirect, incidental, special, consequential, exemplary or punitive damages, or for any loss of
+            profits, revenue, goodwill, data, messages, content or Discord account access, arising out of or relating
+            to your use of or inability to use the Service, even if advised of the possibility of such damages.
+          </p>
+          <p>
+            To the maximum extent permitted by law, the total aggregate liability of devbeni and contributors for all
+            claims relating to the Service will not exceed the greater of (a) the amount you paid us to use the
+            Service during the twelve months before the claim (which for the free hosted Service is zero), or (b) the
+            minimum amount required by applicable law.
+          </p>
+          <p>
+            Nothing in these Terms excludes or limits liability that cannot be excluded or limited under applicable
+            law, including liability for intentional misconduct or gross negligence where such limitation is
+            prohibited.
+          </p>
+        </section>
+
+        <section id="indemnity">
+          <h2>12. Indemnity</h2>
+          <p>
+            To the extent permitted by law, you agree to indemnify and hold harmless devbeni and contributors from and
+            against claims, liabilities, damages, losses and reasonable expenses (including reasonable legal fees)
+            arising out of or connected with your breach of these Terms, your misuse of the Service, or your violation
+            of any law or third-party right (including Discord's terms). This does not apply to the extent a claim
+            results from our own unlawful conduct.
+          </p>
+        </section>
+
+        <section id="termination">
+          <h2>13. Termination</h2>
+          <p>
+            You may stop using the Service at any time. We may suspend or terminate your access to the hosted Service
+            at any time if we reasonably believe you have violated these Terms or that your use poses a risk to the
+            Service, other users or Discord. Since we keep no accounts or stored data, termination simply means
+            blocking or restricting access to the hosted endpoints. Provisions that by their nature should survive
+            termination (including sections 6, 9, 10, 11, 12 and 15) will continue to apply.
+          </p>
+        </section>
+
+        <section id="changes">
+          <h2>14. Changes to these Terms</h2>
+          <p>
+            We may update these Terms from time to time. The revised version will be posted on this page with a new
+            "Last updated" date. Changes apply from the moment they are posted. If you continue to use the Service
+            after a change, you accept the revised Terms. If you do not agree, you must stop using the Service.
+          </p>
+        </section>
+
+        <section id="law">
+          <h2>15. Governing law and disputes</h2>
+          <p>
+            These Terms and any dispute arising out of or in connection with them or the Service are governed by the
+            laws of Hungary, excluding its conflict-of-law rules. The courts of Hungary have jurisdiction, except
+            where mandatory consumer protection laws of your country of residence give you the right to bring
+            proceedings in your local courts. Before starting formal proceedings, please contact us through the
+            repository so we can try to resolve the issue informally.
+          </p>
+        </section>
+
+        <section id="contact">
+          <h2>16. Contact</h2>
+          <p>
+            Questions about these Terms or the Service can be raised by opening an issue at
+            <a href="https://github.com/devbeni/dismcp/issues" target="_blank" rel="noopener noreferrer">github.com/devbeni/dismcp/issues</a>.
+            For how we handle data, see the <a href="/privacy/">Privacy Policy</a>.
+          </p>
+        </section>
+
+        <div class="callout">
+          <span class="callout-icon" aria-hidden="true">i</span>
+          <p>
+            This page explains the rules for using dismcp and is written in plain language. It is not legal advice.
+            If you need legal advice about your own situation, consult a qualified professional.
+          </p>
+        </div>
+
+        <nav class="doc-next" aria-label="More pages">
+          <a href="/privacy/">
+            <span>Next</span>
+            <strong>Privacy Policy →</strong>
+          </a>
+          <a href="/docs/">
+            <span>Read</span>
+            <strong>Documentation →</strong>
+          </a>
+          <a href="/">
+            <span>Back</span>
+            <strong>Home →</strong>
+          </a>
+        </nav>
+      </main>
+    </div>
+
+    <footer class="doc-footer">
+      <div class="container doc-footer-inner">
+        <span>© 2026 devbeni · MIT License · Not affiliated with Discord Inc.</span>
+        <div class="doc-footer-links">
+          <a href="/">Home</a>
+          <a href="/docs/">Docs</a>
+          <a href="/terms/">Terms</a>
+          <a href="/privacy/">Privacy</a>
+          <a href="https://github.com/devbeni/dismcp" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+        </div>
+      </div>
+    </footer>
+
+    <script src="/docs.js" defer></script>
+  </body>
+</html>

@@ -7,7 +7,7 @@
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*", "/mcp", "/health"]
+    "run_worker_first": true
   },
   "durable_objects": {
     "bindings": [
@@ -30,6 +30,6 @@
     }
   ],
   "observability": {
-    "enabled": true
+    "enabled": false
   }
 }

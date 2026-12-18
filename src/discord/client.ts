@@ -104,8 +104,9 @@ export class DiscordClient {
 
     for (let attempt = 0; ; attempt++) {
       let response: Response;
+      const fetchImpl = this.fetchImpl;
       try {
-        response = await this.fetchImpl(url, {
+        response = await fetchImpl(url, {
           method,
           headers: this.headers(hasBody),
           body: hasBody ? JSON.stringify(options.body) : undefined,

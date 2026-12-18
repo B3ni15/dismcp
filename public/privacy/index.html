@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Privacy Policy — dismcp</title>
+    <meta name="description" content="dismcp Privacy Policy: zero storage by design. What is processed in memory, what is never collected, and how Cloudflare and Discord fit in.">
+    <meta name="theme-color" content="#0b0d17">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/docs.css">
+  </head>
+  <body>
+    <header class="doc-top">
+      <nav class="container doc-nav" aria-label="Main navigation">
+        <a class="brand" href="/" aria-label="dismcp home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" width="24" height="24" fill="none">
+              <rect x="3" y="4" width="26" height="20" rx="7" fill="currentColor" opacity=".18"/>
+              <path d="M9 11.5h9.5a3.5 3.5 0 0 1 0 7H15l-4.5 3.5v-3.6A3.5 3.5 0 0 1 9 11.5Z" fill="currentColor"/>
+              <circle cx="21.5" cy="23.5" r="4.5" fill="#0b0d17" stroke="currentColor" stroke-width="1.8"/>
+              <path d="m19.7 23.6 1.3 1.2 2.2-2.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+          <span class="brand-name">dis<span>mcp</span></span>
+          <span class="brand-tag">Privacy</span>
+        </a>
+        <div class="doc-top-links">
+          <a href="/">Home</a>
+          <a href="/docs/" class="hide-mobile">Docs</a>
+          <a href="/terms/" class="hide-mobile">Terms</a>
+          <a href="/privacy/" aria-current="page">Privacy</a>
+          <a href="https://github.com/devbeni/dismcp" target="_blank" rel="noopener noreferrer" class="hide-mobile">GitHub ↗</a>
+          <a class="btn btn-primary" href="/#login">Connect Discord</a>
+        </div>
+      </nav>
+    </header>
+
+    <div class="container doc-layout">
+      <aside class="doc-sidebar" aria-label="On this page">
+        <div class="side-group">
+          <p class="side-title">Privacy Policy</p>
+          <ul class="side-links">
+            <li><a href="#overview">Overview</a></li>
+            <li><a href="#what-we-process">What we process</a></li>
+            <li><a href="#what-we-do-not-collect">What we never collect</a></li>
+            <li><a href="#hosting">Hosting &amp; third parties</a></li>
+            <li><a href="#legal-bases">Legal bases</a></li>
+            <li><a href="#retention">Retention</a></li>
+            <li><a href="#security">Security</a></li>
+            <li><a href="#transfers">International transfers</a></li>
+            <li><a href="#your-rights">Your rights</a></li>
+            <li><a href="#children">Children</a></li>
+            <li><a href="#changes">Changes</a></li>
+            <li><a href="#contact">Contact</a></li>
+          </ul>
+        </div>
+        <div class="side-group">
+          <p class="side-title">Legal &amp; help</p>
+          <ul class="side-links">
+            <li><a href="/terms/">Terms of Service</a></li>
+            <li><a href="/docs/">Documentation</a></li>
+            <li><a href="/docs/#privacy">Security overview</a></li>
+            <li><a href="/#login">Login page</a></li>
+          </ul>
+        </div>
+      </aside>
+
+      <main class="doc-content legal-content">
+        <p class="doc-kicker">Legal</p>
+        <h1>Privacy Policy</h1>
+        <p class="updated">Last updated: December 18, 2026</p>
+        <p class="doc-lead">
+          dismcp is built to know as little about you as technically possible. This policy explains, in plain
+          language, what is processed when you use <a href="https://dismcp.devbeni.lol">dismcp.devbeni.lol</a>, why,
+          and what is never collected.
+        </p>
+
+        <div class="legal-box">
+          <strong>Zero storage by design.</strong> dismcp has no database, no KV or R2 buckets, no analytics and no
+          cookies. Your Discord token is used in memory for the request you make and is never written to disk or to
+          logs.
+        </div>
+
+        <section id="overview">
+          <h2>1. Overview and controller</h2>
+          <p>
+            This Privacy Policy applies to the hosted dismcp service (the website, documentation, MCP endpoint and
+            HTTP API at <code>dismcp.devbeni.lol</code>). The service is operated by <strong>devbeni</strong>, the
+            maintainer of the open-source dismcp project ("we", "us"). For privacy questions, see
+            <a href="#contact">Contact</a>.
+          </p>
+          <p>
+            The service is a stateless proxy between your MCP client and Discord's REST API. We do not create user
+            accounts, do not ask for your name or email address, and do not store information about you. The small
+            amount of data that passes through the service is described below.
+          </p>
+        </section>
+
+        <section id="what-we-process">
+          <h2>2. What we process — and for how long</h2>
+
+          <h3>2.1 Your Discord user token</h3>
+          <p>You supply a Discord user token in one of two ways:</p>
+          <ul>
+            <li>
+              <strong>MCP requests:</strong> your MCP client sends the token with every request in the
+              <code>X-Discord-Token</code> or <code>Authorization</code> header, or as a <code>?token=</code> query
+              parameter. The Worker reads it, uses it as the <code>Authorization</code> header on the corresponding
+              Discord API call, and forgets it when the request ends. If you use the query-string form, the token is
+              part of the request URL and may be visible to network intermediaries, your MCP client, or our hosting
+              provider's edge infrastructure as ordinary HTTP request routing; preferring the header form avoids
+              this.
+            </li>
+            <li>
+              <strong>Login page fallback:</strong> if you paste a token into the <em>Use a token</em> tab, it is sent
+              once to <code>POST /api/token/validate</code> to check it against Discord, and kept only in the page's
+              JavaScript memory so the page can generate your client configuration. It is never put in
+              <code>localStorage</code>, <code>sessionStorage</code> or cookies. It disappears when you click
+              <em>Clear token from this page</em> or close the tab.
+            </li>
+          </ul>
+          <p>
+            We do not store the token in any database or Durable Object storage, and the application does not log it.
+            In error messages returned to your MCP client, any occurrence of the token is replaced with
+            <code>***</code>.
+          </p>
+
+          <h3>2.2 Discord API requests and responses</h3>
+          <p>
+            When your agent calls a dismcp tool, the Worker forwards the request to
+            <code>https://discord.com/api/v10</code> with your token and streams Discord's raw JSON response back to
+            your MCP client. Request parameters, messages, member lists, server data and other Discord content pass
+            through the Worker's memory for that single request. They are not recorded, cached, analysed or used for
+            any other purpose.
+          </p>
+
+          <h3>2.3 QR code login session</h3>
+          <p>
+            The default login method uses Discord's remote authentication. For each login attempt, the Worker creates
+            an <strong>ephemeral Durable Object</strong> (<code>QrSession</code>) with a random, unguessable ID. While
+            the session is active, the following exist <strong>in memory only</strong>:
+          </p>
+          <ul>
+            <li>a WebSocket connection to Discord's remote-auth gateway (<code>remote-auth-gateway.discord.gg</code>);</li>
+            <li>a one-time 2048-bit RSA-OAEP key pair generated for that session (used to decrypt Discord's replies);</li>
+            <li>the QR fingerprint/URL shown on the page and your basic Discord profile fields once you scan the code;</li>
+            <li>the encrypted token Discord returns and, briefly, the decrypted token.</li>
+          </ul>
+          <p>
+            <code>QrSession</code> never reads or writes Durable Object storage. When you approve the login on your
+            phone, the token is returned to your browser's poll request <strong>once</strong>, then cleared from the
+            session, the cryptographic keys are dropped and the WebSocket is closed. If you cancel, if Discord cancels,
+            or if the session times out (Discord's timeout, capped at five minutes), the in-memory state is cleared
+            and the session is unusable. The random session ID is the only key needed to poll the result, so keep the
+            login page URL and network traffic private while a login is pending.
+          </p>
+
+          <h3>2.4 Login page in your browser</h3>
+          <p>
+            The login page is served by Cloudflare Workers Static Assets. It does not set cookies, does not use
+            <code>localStorage</code> or <code>sessionStorage</code>, and does not load third-party scripts, fonts,
+            analytics or pixels. Your token stays in the page's memory while the tab is open so that copy-ready MCP
+            configurations can be generated locally in your browser.
+          </p>
+        </section>
+
+        <section id="what-we-do-not-collect">
+          <h2>3. What we never collect</h2>
+          <ul>
+            <li>No dismcp accounts, usernames, email addresses or passwords.</li>
+            <li>No cookies, device fingerprints, advertising identifiers or cross-site tracking.</li>
+            <li>No analytics, telemetry, heatmaps, session replay or A/B testing.</li>
+            <li>No application request logs, IP-based profiles, or logs of tokens, headers or query strings.</li>
+            <li>No stored copies of your Discord messages, channels, servers, members, friends, relationships or profile.</li>
+            <li>No sale, rental or sharing of personal data for marketing or any other purpose — we simply do not hold any.</li>
+          </ul>
+          <p>
+            We do not operate a Worker observability or logging pipeline: <code>observability</code> is disabled in
+            <code>wrangler.jsonc</code>, and the application code emits no <code>console.log</code> of request data.
+          </p>
+        </section>
+
+        <section id="hosting">
+          <h2>4. Hosting and third-party services</h2>
+          <p>
+            Operating any internet service requires infrastructure providers that necessarily process technical data.
+            Those providers act under their own terms and privacy policies:
+          </p>
+          <ul>
+            <li>
+              <strong>Cloudflare, Inc.</strong> — hosts the Worker, Static Assets and Durable Objects. When your
+              browser or MCP client connects to <code>dismcp.devbeni.lol</code>, Cloudflare processes standard
+              network and technical data (such as IP address, TLS handshake details, request method, hostname, timing
+              and security signals) to route and protect the connection, as described in
+              <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener noreferrer">Cloudflare's Privacy Policy</a>.
+              Cloudflare may also process aggregated operational data under its own account terms. dismcp does not
+              configure Workers Logs or any analytics product, and does not access or export such data.
+            </li>
+            <li>
+              <strong>Discord Inc.</strong> — receives the API calls and remote-auth connections that dismcp makes on
+              your behalf using your token. From Discord's perspective these requests are made as you. Discord's
+              handling of your data is governed by
+              <a href="https://discord.com/privacy" target="_blank" rel="noopener noreferrer">Discord's Privacy Policy</a>.
+            </li>
+            <li>
+              <strong>GitHub, Inc.</strong> — hosts the dismcp source code, documentation and issue tracker. Visiting
+              the repository or opening an issue is subject to
+              <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer">GitHub's Privacy Statement</a>.
+              Do not paste tokens or private Discord content into issues.
+            </li>
+          </ul>
+          <p>
+            If you self-host dismcp, the operator of your deployment (which may be you) is responsible for its
+            configuration and infrastructure.
+          </p>
+        </section>
+
+        <section id="legal-bases">
+          <h2>5. Legal bases for processing (EEA / UK)</h2>
+          <p>
+            Where the EU or UK General Data Protection Regulation applies, our legal bases for the transient
+            processing described above are:
+          </p>
+          <ul>
+            <li><strong>Performance of a contract / steps at your request</strong> (Art. 6(1)(b) GDPR): processing your token and proxying your requests to Discord to provide the service you asked for.</li>
+            <li><strong>Legitimate interests</strong> (Art. 6(1)(f) GDPR): operating, securing and preventing abuse of the service, and defending legal claims. We consider these interests balanced against your rights because processing is minimal, ephemeral and not used for profiling.</li>
+            <li><strong>Legal obligations</strong> (Art. 6(1)(c) GDPR): where we must comply with applicable law.</li>
+          </ul>
+          <p>
+            Where consent is required, you give it by choosing to use the service and can withdraw it at any time by
+            stopping use and revoking your Discord token. We do not carry out automated decision-making or profiling.
+          </p>
+        </section>
+
+        <section id="retention">
+          <h2>6. Retention</h2>
+          <p>
+            We do not retain personal data. Tokens, API payloads and QR session state exist only in memory for the
+            duration of a single request or login session and are then discarded or overwritten. QR sessions end on
+            completion, cancellation or timeout (at most five minutes). Infrastructure providers such as Cloudflare
+            and Discord may retain their own technical logs and account data for their own periods under their
+            policies, outside our control; we do not receive or store those logs.
+          </p>
+        </section>
+
+        <section id="security">
+          <h2>7. Security</h2>
+          <p>We design the service to minimise risk by holding as little as possible:</p>
+          <ul>
+            <li>all traffic is served over HTTPS/TLS;</li>
+            <li>strict Content-Security-Policy on HTML pages (no inline scripts or styles, no third-party origins), <code>X-Frame-Options: DENY</code>, <code>Referrer-Policy: no-referrer</code> and <code>X-Content-Type-Options: nosniff</code>;</li>
+            <li><code>Cache-Control: no-store</code> on MCP and API responses, including the one-time token delivery;</li>
+            <li>tokens are held in memory only, redacted from error messages and never committed to storage;</li>
+            <li>QR login uses a fresh RSA-OAEP key pair per session and an unguessable random session ID, and delivers the token once;</li>
+            <li>CORS preflights for browser clients are limited to a short allow-list of origins, API paths are validated, and JSON request bodies are capped at 64 KiB.</li>
+          </ul>
+          <p>
+            No method of transmission or storage is completely secure. You are responsible for keeping your MCP
+            configuration and Discord token confidential, especially on shared devices.
+          </p>
+        </section>
+
+        <section id="transfers">
+          <h2>8. International transfers</h2>
+          <p>
+            dismcp and its providers (Cloudflare and Discord) operate globally. Technical data may be processed in
+            countries other than your own, including the United States. Cloudflare and Discord state that they use
+            appropriate safeguards (such as standard contractual clauses) for international transfers; see their
+            respective privacy policies linked above.
+          </p>
+        </section>
+
+        <section id="your-rights">
+          <h2>9. Your rights</h2>
+          <p>
+            Depending on where you live (for example under the GDPR or UK GDPR), you may have the right to access,
+            rectify, erase, restrict or object to processing of your personal data, to data portability, and to
+            withdraw consent. You also have the right to lodge a complaint with a supervisory authority — in Hungary,
+            the Hungarian National Authority for Data Protection and Freedom of Information (NAIH,
+            <a href="https://www.naih.hu" target="_blank" rel="noopener noreferrer">naih.hu</a>), or your local data
+            protection authority.
+          </p>
+          <p>
+            Because we do not create accounts, do not store personal data and do not log requests, we generally have
+            no data about you that we could look up, export or delete. If you contact us, we will respond based on
+            the information available to us. You can always revoke access by revoking your Discord token and removing
+            the dismcp configuration from your MCP client.
+          </p>
+          <p>
+            We do not sell personal information and do not process personal data for targeted advertising, so no
+            "Do Not Sell or Share" opt-out is needed. We do not respond to browser Do Not Track signals because we do
+            not track users across sites.
+          </p>
+        </section>
+
+        <section id="children">
+          <h2>10. Children</h2>
+          <p>
+            The service is not directed to children under the minimum age for using Discord in their country
+            (generally 13, and higher in some countries). We do not knowingly collect personal data from children.
+            If you believe a child has used the service, please contact us via the repository.
+          </p>
+        </section>
+
+        <section id="changes">
+          <h2>11. Changes to this Policy</h2>
+          <p>
+            We may update this Privacy Policy to reflect changes in the service or the law. The new version will be
+            posted on this page with an updated "Last updated" date. If a change is significant, we will make
+            reasonable efforts to highlight it on this page or in the repository. Continued use of the service after
+            a change means you accept the updated policy.
+          </p>
+        </section>
+
+        <section id="contact">
+          <h2>12. Contact</h2>
+          <p>
+            Privacy questions or requests can be sent by opening an issue at
+            <a href="https://github.com/devbeni/dismcp/issues" target="_blank" rel="noopener noreferrer">github.com/devbeni/dismcp/issues</a>.
+            Please do not include tokens, passwords or private Discord content in public issues. See also the
+            <a href="/terms/">Terms of Service</a>.
+          </p>
+        </section>
+
+        <nav class="doc-next" aria-label="More pages">
+          <a href="/terms/">
+            <span>Next</span>
+            <strong>Terms of Service →</strong>
+          </a>
+          <a href="/docs/">
+            <span>Read</span>
+            <strong>Documentation →</strong>
+          </a>
+          <a href="/">
+            <span>Back</span>
+            <strong>Home →</strong>
+          </a>
+        </nav>
+      </main>
+    </div>
+
+    <footer class="doc-footer">
+      <div class="container doc-footer-inner">
+        <span>© 2026 devbeni · MIT License · Not affiliated with Discord Inc.</span>
+        <div class="doc-footer-links">
+          <a href="/">Home</a>
+          <a href="/docs/">Docs</a>
+          <a href="/terms/">Terms</a>
+          <a href="/privacy/">Privacy</a>
+          <a href="https://github.com/devbeni/dismcp" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+        </div>
+      </div>
+    </footer>
+
+    <script src="/docs.js" defer></script>
+  </body>
+</html>
