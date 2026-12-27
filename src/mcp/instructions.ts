@@ -15,6 +15,7 @@ AUTHENTICATION
 
 RATE LIMITS AND ERRORS
 - On HTTP 429 the server retries short waits automatically; longer waits are returned with retry_after (seconds). Wait and retry later.
+- To prevent spam this server allows about 60 calls a minute per account, of which 10 may be changes (anything but GET). A refused call was not sent. Never retry in a loop, and never split work to get around the limit.
 - Discord error bodies are returned verbatim so you can inspect code and message fields.
 
 DISCLAIMER

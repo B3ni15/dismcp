@@ -1,4 +1,5 @@
 import type { McpServer } from "@modelcontextprotocol/server";
+import type { Env } from "./env";
 import { validateDiscordToken, type TokenValidation } from "./http";
 import { createDiscordMcpServer, createUnifiMcpServer } from "./mcp/server";
 import { validateUnifiKey } from "./unifi/client";
@@ -10,7 +11,7 @@ export interface Service {
   /** Header that carries a raw credential for clients without OAuth. */
   header: string;
   validate(credential: string, fetchImpl?: typeof fetch): Promise<TokenValidation>;
-  createServer(credential: string | null, origin: string): McpServer;
+  createServer(credential: string | null, origin: string, env: Partial<Env>): McpServer;
 }
 
 export const DISCORD: Service = {

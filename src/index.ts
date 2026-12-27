@@ -1,3 +1,4 @@
+import { env as workerEnv } from "cloudflare:workers";
 import { createMcpHandler } from "agents/mcp/server";
 import { SITE_URL, extractToken } from "./auth";
 import type { Env } from "./env";
@@ -14,8 +15,12 @@ const MCP_HANDLERS = new Map(
     const handler = createMcpHandler(
       ({ requestInfo }) =>
         requestInfo
-          ? service.createServer(extractToken(requestInfo, service.header), new URL(requestInfo.url).origin)
-          : service.createServer(null, SITE_URL),
+          ? service.createServer(
+              extractToken(requestInfo, service.header),
+              new URL(requestInfo.url).origin,
+              workerEnv as Partial<Env>,
+            )
+          : service.createServer(null, SITE_URL, {}),
       {
         route: path,
         allowedOriginHostnames: ["mcp.devbeni.lol", "dismcp.devbeni.lol", "localhost", "127.0.0.1"],

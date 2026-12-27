@@ -39,6 +39,10 @@ Sign-in page ◀── token delivered once ── QrSession Durable Object (mem
 
 Nothing is written to a database, KV, R2 or Durable Object storage, and there are no cookies, analytics or application logs. OAuth client IDs, codes (60 s) and access tokens are encrypted values bound to one server.
 
+## Discord limits
+
+To prevent spam, each Discord account gets about 60 calls a minute, of which 10 may be changes (anything but `GET`). Set in `ratelimits` in `wrangler.jsonc`. Counts are approximate, kept by Cloudflare under a hash of the token.
+
 ## Credentials without OAuth
 
 The first one found is used:
@@ -90,7 +94,7 @@ npm run typecheck  # tsc --noEmit
 - `nonce_proof` → decrypts the nonce bytes and replies with `base64url(SHA-256(decrypted_nonce_bytes))` — the nonce is random binary, not text.
 - `pending_remote_init` → builds the QR URL `https://discord.com/ra/<fingerprint>` and renders an SVG locally with `uqr`.
 - `pending_ticket` → decrypts `id:discriminator:avatar:username`; the sign-in page shows this account before it is confirmed.
-- `pending_login` → `POST https://discord.com/api/v9/users/@me/remote-auth/login` with the ticket, decrypts `encrypted_token`, stores it in memory only. The socket may close during this call. If Discord wants a CAPTCHA, the status is `error` with `error_code: "captcha_required"`.
+- `pending_login` → `POST https://discord.com/api/v9/users/@me/remote-auth/login` with the ticket, decrypts `encrypted_token`, stores it in memory only. The socket may close during this call. If Discord wants a CAPTCHA, the status is `error` with `error_code: "captcha_required"`. On HTTP 429 the exchange waits as long as Discord asks, up to 90 seconds in total, then ends with `error_code: "rate_limited"`.
 - Polling `GET /api/qr/status?id=<id>` delivers the token once; then it is cleared.
 - Heartbeats follow `hello.heartbeat_interval`; the session expires using Discord's `timeout_ms` capped at 5 minutes.
 

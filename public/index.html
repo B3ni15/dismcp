@@ -138,6 +138,11 @@
               Service and lead to a permanent ban. Consider a separate account for experiments.
             </p>
           </div>
+          <h3 id="discord-limits">Limits</h3>
+          <p>
+            To keep an agent from spamming, each account gets about 60 Discord calls a minute. At most 10 of them can
+            change something, such as sending a message, reacting or editing a role.
+          </p>
           <h3 id="discord-tools">Discord tools</h3>
           <p>
             Tools return Discord's raw JSON. Pass IDs as strings. <code>discord_api_request</code> reaches any endpoint
@@ -344,7 +349,8 @@
           <p>
             A QR status is <code>starting</code>, <code>pending</code>, <code>scanned</code>, <code>ready</code>,
             <code>expired</code>, <code>cancelled</code> or <code>error</code>. If Discord asked for a CAPTCHA,
-            <code>error_code</code> is <code>captcha_required</code>.
+            <code>error_code</code> is <code>captcha_required</code>. While a Discord rate limit is waited out,
+            <code>retry_at</code> is set; if the wait is too long, <code>error_code</code> is <code>rate_limited</code>.
           </p>
         </section>
 
@@ -358,7 +364,7 @@ npx wrangler login
 npx wrangler secret put TOKEN_KEY   # 32 random bytes, base64
 npx wrangler deploy</code></pre>
           <p>
-            Set your own domain in <code>routes</code> in <code>wrangler.jsonc</code>, in <code>SITE_URL</code> in
+            The Discord limits are in <code>ratelimits</code> in <code>wrangler.jsonc</code>. Set your own domain in <code>routes</code> in <code>wrangler.jsonc</code>, in <code>SITE_URL</code> in
             <code>src/auth.ts</code>, and in <code>allowedOriginHostnames</code> in <code>src/index.ts</code>.
           </p>
         </section>
@@ -384,6 +390,10 @@ npx wrangler deploy</code></pre>
           <p>The key does not cover that console or application. Ask your agent to call <code>unifi_whoami</code> to see what it can reach.</p>
           <h3>UniFi network tools fail but consoles are listed</h3>
           <p>Check that the console is online and runs firmware 5.0.3 or newer.</p>
+          <h3>"Discord is limiting sign-ins from this server"</h3>
+          <p>Discord slows down sign-ins that arrive from the same place. Short waits are handled for you: keep the page open. For longer ones, come back when the page says, or use a token.</p>
+          <h3>"Not sent: this server's spam limit"</h3>
+          <p>The <a href="#discord-limits">limit</a> was reached and Discord never got the call. Wait a minute.</p>
           <h3>Discord rate limit (HTTP 429)</h3>
           <p>Waits of up to 5 seconds are retried for you. Longer ones are returned with <code>retry_after</code>.</p>
         </section>

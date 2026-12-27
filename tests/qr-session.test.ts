@@ -24,6 +24,7 @@ const USER = { id: "42", discriminator: "0", avatar: "abc", username: "beni" };
 
 let socket: FakeSocket;
 let answerLogin: (response: Response) => void;
+let nextLogins: Response[];
 let session: InstanceType<typeof QrSession>;
 let encrypt: (text: string) => Promise<string>;
 
@@ -32,12 +33,13 @@ const call = async (path: string, method = "GET") =>
 
 beforeEach(async () => {
   socket = new FakeSocket();
+  nextLogins = [];
   const login = new Promise<Response>((resolve) => {
     answerLogin = resolve;
   });
   vi.stubGlobal("fetch", (url: string) => {
     if (url === REMOTE_AUTH_GATEWAY_URL) return Promise.resolve({ status: 101, webSocket: socket });
-    if (url === REMOTE_AUTH_LOGIN_URL) return login;
+    if (url === REMOTE_AUTH_LOGIN_URL) return nextLogins.length ? Promise.resolve(nextLogins.shift()) : login;
     throw new Error(`unexpected fetch: ${url}`);
   });
   session = new QrSession({} as never, {} as never);
@@ -100,6 +102,28 @@ describe("QR session", () => {
     const data = await until("error");
     expect(data.error).toContain("HTTP 400: Invalid Form Body");
     expect(data.error_code).toBeUndefined();
+  });
+
+  it("waits out a short Discord rate limit, then finishes the sign-in", async () => {
+    nextLogins = [Response.json({ message: "You are being rate limited.", retry_after: 0.2 }, { status: 429 })];
+    answerLogin(Response.json({ encrypted_token: await encrypt("secret") }));
+    socket.receive({ op: "pending_login", ticket: "t" });
+    await vi.waitFor(async () => expect((await call("/status")).retry_at).toBeGreaterThan(Date.now()));
+    expect((await call("/status")).status).toBe("scanned");
+    const data = await vi.waitFor(async () => {
+      const status = await call("/status");
+      expect(status.status).toBe("ready");
+      return status;
+    }, 3000);
+    expect(data.token).toBe("secret");
+  });
+
+  it("says how long to wait when the rate limit is long", async () => {
+    socket.receive({ op: "pending_login", ticket: "t" });
+    answerLogin(Response.json({ message: "You are being rate limited.", retry_after: 600 }, { status: 429 }));
+    const data = await until("error");
+    expect(data).toMatchObject({ error_code: "rate_limited", user: USER });
+    expect(data.error).toContain("in 10 minutes");
   });
 
   it("does not bring back a session cancelled during the exchange", async () => {

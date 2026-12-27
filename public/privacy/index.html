@@ -126,6 +126,11 @@
             any other purpose.
           </p>
 
+          <p>
+            To prevent spam, Cloudflare's rate limiter counts the Discord calls of each account for a minute. The count
+            is kept under a one-way hash of the token, not the token itself.
+          </p>
+
           <h3>2.3 QR code login session</h3>
           <p>
             The default login method uses Discord's remote authentication. For each login attempt, the Worker creates

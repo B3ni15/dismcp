@@ -18,7 +18,11 @@ export type DiscordResult =
   | { ok: true; data: unknown }
   | { ok: false; result: ToolErrorResult };
 
+/** Answers whether one more call of this kind is allowed right now. */
+export type CallLimiter = (kind: "any" | "write") => Promise<boolean>;
+
 export interface DiscordClientOptions {
+  limiter?: CallLimiter;
   fetchImpl?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
 }
@@ -45,7 +49,7 @@ export function buildDiscordUrl(path: string, query?: Record<string, QueryValue>
   return url.toString();
 }
 
-function parseRetryAfterSeconds(rawBody: string, headers: Headers): number | null {
+export function parseRetryAfterSeconds(rawBody: string, headers: Headers): number | null {
   try {
     const parsed = JSON.parse(rawBody) as { retry_after?: unknown };
     if (typeof parsed.retry_after === "number" && Number.isFinite(parsed.retry_after)) {
@@ -62,6 +66,16 @@ function parseRetryAfterSeconds(rawBody: string, headers: Headers): number | nul
   return null;
 }
 
+function limited(what: string): DiscordResult {
+  return {
+    ok: false,
+    result: toolError(
+      `Not sent: this server's spam limit for ${what} per minute was reached. ` +
+        "Do not retry in a loop. Wait a minute, and tell the user if there is more to do.",
+    ),
+  };
+}
+
 /**
  * Raw proxy to the Discord API. Uses the user's token for this request only.
  * No state is stored on the instance beyond the token it was created with.
@@ -70,11 +84,13 @@ export class DiscordClient {
   private readonly token: string;
   private readonly fetchImpl: typeof fetch;
   private readonly sleep: (ms: number) => Promise<void>;
+  private readonly limiter: CallLimiter | undefined;
 
   constructor(token: string, options: DiscordClientOptions = {}) {
     this.token = token;
     this.fetchImpl = options.fetchImpl ?? fetch;
     this.sleep = options.sleep ?? defaultSleep;
+    this.limiter = options.limiter;
   }
 
   private headers(hasBody: boolean): Record<string, string> {
@@ -97,6 +113,11 @@ export class DiscordClient {
   ): Promise<DiscordResult> {
     if (!isSafeApiPath(path)) {
       return { ok: false, result: toolError(`Invalid Discord API path: ${path}`) };
+    }
+
+    if (this.limiter) {
+      if (method !== "GET" && !(await this.limiter("write"))) return limited("changes (messages, reactions, edits)");
+      if (!(await this.limiter("any"))) return limited("Discord calls");
     }
 
     const url = buildDiscordUrl(path, options.query);

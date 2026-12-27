@@ -1,6 +1,8 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { SITE_URL, loginRequiredMessage, toolError } from "../auth";
 import { DiscordClient } from "../discord/client";
+import { discordLimiter } from "../discord/limits";
+import type { Env } from "../env";
 import { SERVER_INSTRUCTIONS, SERVER_VERSION } from "./instructions";
 import { registerAccountTools } from "./tools/account";
 import { registerChannelTools } from "./tools/channels";
@@ -85,14 +87,14 @@ function createToolServer<Client>(options: ToolServerOptions<Client>): McpServer
   return server;
 }
 
-export function createDiscordMcpServer(token: string | null, origin = SITE_URL): McpServer {
+export function createDiscordMcpServer(token: string | null, origin = SITE_URL, env: Partial<Env> = {}): McpServer {
   return createToolServer({
     id: "discord",
     title: "Discord",
     version: SERVER_VERSION,
     origin,
     instructions: SERVER_INSTRUCTIONS,
-    client: token ? new DiscordClient(token) : null,
+    client: token ? new DiscordClient(token, { limiter: discordLimiter(token, env) }) : null,
     loginMessage: loginRequiredMessage(),
     registrars: TOOL_REGISTRARS,
   });

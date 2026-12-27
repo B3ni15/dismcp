@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { renderSVG } from "uqr";
-import { BROWSER_USER_AGENT } from "../discord/client";
+import { BROWSER_USER_AGENT, parseRetryAfterSeconds } from "../discord/client";
 import type { Env } from "../env";
 import {
   computeNonceProof,
@@ -35,13 +35,16 @@ interface QrState {
   user?: DiscordUserPayload;
   token?: string;
   error?: string;
-  errorCode?: "captcha_required";
+  errorCode?: "captcha_required" | "rate_limited";
+  /** When the ticket exchange is tried again after a Discord rate limit. */
+  retryAt?: number;
   expiresAt?: number;
 }
 
 const MAX_QR_WAIT_MS = 20_000;
 const MAX_SESSION_MS = 5 * 60_000;
 const EXCHANGE_TIMEOUT_MS = 15_000;
+const MAX_RATE_LIMIT_WAIT_MS = 90_000;
 
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
@@ -55,6 +58,12 @@ function json(data: unknown, status = 200): Response {
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function describeWait(seconds: number | null): string {
+  if (seconds === null) return "later";
+  const minutes = Math.ceil(seconds / 60);
+  return minutes === 1 ? "in a minute" : `in ${minutes} minutes`;
 }
 
 /**
@@ -90,6 +99,7 @@ export class QrSession extends DurableObject<Env> {
       user: this.state.user,
       error: this.state.error,
       error_code: this.state.errorCode,
+      retry_at: this.state.retryAt,
       expires_at: this.state.expiresAt,
     };
   }
@@ -329,13 +339,8 @@ export class QrSession extends DurableObject<Env> {
     }, interval);
   }
 
-  private async exchangeTicket(ticket: string): Promise<void> {
-    const keys = this.keys;
-    if (!keys) throw new Error("Encryption keys are not available.");
-    // Discord may close the socket once it has sent the ticket; only the exchange counts from here.
-    this.exchanging = true;
-    this.clearTimers();
-    const response = await fetch(REMOTE_AUTH_LOGIN_URL, {
+  private postTicket(ticket: string): Promise<Response> {
+    return fetch(REMOTE_AUTH_LOGIN_URL, {
       method: "POST",
       headers: {
         Accept: "*/*",
@@ -349,8 +354,37 @@ export class QrSession extends DurableObject<Env> {
       body: JSON.stringify({ ticket }),
       signal: AbortSignal.timeout(EXCHANGE_TIMEOUT_MS),
     });
+  }
 
-    const bodyText = await response.text();
+  private async exchangeTicket(ticket: string): Promise<void> {
+    const keys = this.keys;
+    if (!keys) throw new Error("Encryption keys are not available.");
+    // Discord may close the socket once it has sent the ticket; only the exchange counts from here.
+    this.exchanging = true;
+    this.clearTimers();
+    const giveUpAt = Date.now() + MAX_RATE_LIMIT_WAIT_MS;
+    let response: Response;
+    let bodyText: string;
+    for (;;) {
+      response = await this.postTicket(ticket);
+      bodyText = await response.text();
+      if (response.status !== 429) break;
+
+      const retryAfter = parseRetryAfterSeconds(bodyText, response.headers);
+      const waitMs = Math.max(1000, Math.ceil((retryAfter ?? Infinity) * 1000));
+      if (Date.now() + waitMs > giveUpAt) {
+        this.fail(
+          `Discord is limiting sign-ins from this server. Try again ${describeWait(retryAfter)}, or use the Token tab.`,
+          "rate_limited",
+        );
+        return;
+      }
+      this.state.retryAt = Date.now() + waitMs;
+      await wait(waitMs);
+      if (this.isTerminal()) return;
+      this.state.retryAt = undefined;
+    }
+
     const { encryptedToken, captcha, detail } = parseExchangeResponse(bodyText);
 
     if (captcha) {

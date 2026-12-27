@@ -254,7 +254,13 @@
       qrCancelBtn.hidden = false;
       if (status === "scanned") {
         if (data.user && $("qr-preview").hidden) showPreview(data.user);
-        setQrStatus("Is this you? Confirm on your phone.", null);
+        var waitSeconds = data.retry_at ? Math.max(1, Math.ceil((data.retry_at - Date.now()) / 1000)) : 0;
+        setQrStatus(
+          waitSeconds
+            ? "Discord asked us to wait " + waitSeconds + " s. Keep this page open."
+            : "Is this you? Confirm on your phone.",
+          null,
+        );
       } else if (status === "pending") {
         setQrStatus("Waiting for you to scan the QR code…", null);
       } else {
