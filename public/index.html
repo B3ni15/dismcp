@@ -315,7 +315,7 @@
               <tbody>
                 <tr><td>Own header</td><td><code>X-Discord-Token: &lt;token&gt;</code></td><td><code>X-API-Key: &lt;key&gt;</code></td></tr>
                 <tr><td>Authorization</td><td colspan="2"><code>Authorization: Bearer &lt;credential&gt;</code></td></tr>
-                <tr><td>URL</td><td colspan="2"><code>?token=&lt;credential&gt;</code>, which can end up in logs. Avoid it if you can.</td></tr>
+                <tr><td>URL</td><td colspan="2"><code>?token=&lt;credential&gt;</code>, which is recorded in our request logs. Use a header or OAuth instead.</td></tr>
               </tbody>
             </table>
           </div>
@@ -372,7 +372,8 @@ npx wrangler deploy</code></pre>
         <section id="privacy">
           <h2>Privacy</h2>
           <ul>
-            <li><strong>No storage.</strong> No database, cookies, analytics or application logs.</li>
+            <li><strong>No database.</strong> No database, KV, R2, cookies or analytics.</li>
+            <li><strong>Operational logs are on.</strong> Cloudflare request logs record request URLs, so prefer a header or OAuth over <code>?token=</code>. Request bodies and tokens are not logged.</li>
             <li><strong>Credentials pass through.</strong> Each request's credential is used for that one call to Discord or UniFi, and removed from error messages.</li>
             <li><strong>QR sign-ins live in memory.</strong> The token is handed to your browser once and then cleared.</li>
             <li><strong>Avatars come from Discord.</strong> The sign-in page loads the picture from Discord's CDN. It is the only outside request the site makes.</li>

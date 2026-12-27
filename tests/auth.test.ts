@@ -46,10 +46,10 @@ describe("redaction and login guidance", () => {
     expect(redacted).toContain("***");
   });
 
-  it("mentions the login URL and zero storage", () => {
+  it("mentions the login URL and that nothing is stored server-side", () => {
     const message = loginRequiredMessage();
     expect(message).toContain(LOGIN_URL);
-    expect(message.toLowerCase()).toContain("stores nothing");
+    expect(message.toLowerCase()).toContain("keeps no account database");
   });
 
   it("builds auth error results without echoing the token", () => {

@@ -65,7 +65,7 @@
         <div class="legal-box">
           <strong>The short version:</strong> dismcp is free, open-source software provided as-is. You connect your own
           Discord account with your own token. Using automation on a Discord user account may violate Discord's Terms of
-          Service and put your account at risk. We store nothing, promise no uptime, and are not affiliated with Discord.
+          Service and put your account at risk. We keep no accounts or database of your data (only Cloudflare request logs), promise no uptime, and are not affiliated with Discord.
         </div>
 
         <section id="acceptance">
@@ -112,7 +112,7 @@
           <ul>
             <li>Your MCP client configuration holds your token or an encrypted access token that grants the same access. Do not share them, publish them, or commit them to version control.</li>
             <li>dismcp does not store your token, so it cannot recover, rotate or revoke it for you. To invalidate a token, use Discord's own account security controls (for example, changing your password).</li>
-            <li>The query-string authentication form (<code>?token=</code>) puts your token in a URL, which may be recorded by your MCP client, network equipment or hosting providers. Prefer the <code>X-Discord-Token</code> header whenever possible.</li>
+            <li>The query-string authentication form (<code>?token=</code>) puts your token in a URL, which is recorded in our Cloudflare request logs and may also be recorded by your MCP client, network equipment or hosting providers. Prefer the <code>X-Discord-Token</code> header or OAuth.</li>
             <li>If you believe your token has been exposed, revoke it through Discord immediately and stop using any configuration that contains it.</li>
           </ul>
         </section>
@@ -251,7 +251,7 @@
           <p>
             You may stop using the Service at any time. We may suspend or terminate your access to the hosted Service
             at any time if we reasonably believe you have violated these Terms or that your use poses a risk to the
-            Service, other users or Discord. Since we keep no accounts or stored data, termination simply means
+            Service, other users or Discord. Since we keep no accounts and no database of your data, termination simply means
             blocking or restricting access to the hosted endpoints. Provisions that by their nature should survive
             termination (including sections 6, 9, 10, 11, 12 and 15) will continue to apply.
           </p>

@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Privacy Policy — mcp.devbeni.lol</title>
-    <meta name="description" content="dismcp Privacy Policy: zero storage by design. What is processed in memory, what is never collected, and how Cloudflare and Discord fit in.">
+    <meta name="description" content="dismcp Privacy Policy: almost no data stored. What is processed, what is logged, and what is never collected, and how Cloudflare and Discord fit in.">
     <meta name="theme-color" content="#000000">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/styles.css">
@@ -60,9 +60,10 @@
         </p>
 
         <div class="legal-box">
-          <strong>Zero storage by design.</strong> dismcp has no database, no KV or R2 buckets, no analytics and no
-          cookies. Your Discord token is used in memory for the request you make and is never written to disk or to
-          logs.
+          <strong>Almost no data by design.</strong> dismcp has no database, no KV or R2 buckets, no analytics and no
+          cookies, and never stores your token. It does keep Cloudflare's operational request logs (see
+          <a href="#logs">section 2.5</a>); because those record the request URL, use the header or OAuth form rather
+          than <code>?token=</code>.
         </div>
 
         <section id="overview">
@@ -91,9 +92,9 @@
               <code>X-Discord-Token</code> or <code>Authorization</code> header, or as a <code>?token=</code> query
               parameter. The Worker reads it, uses it as the <code>Authorization</code> header on the corresponding
               Discord API call, and forgets it when the request ends. If you use the query-string form, the token is
-              part of the request URL and may be visible to network intermediaries, your MCP client, or our hosting
-              provider's edge infrastructure as ordinary HTTP request routing; preferring the header form avoids
-              this.
+              part of the request URL. The URL is recorded in our Cloudflare request logs (see <a href="#logs">section 2.5</a>)
+              and may also be visible to network intermediaries or your MCP client. Use the header or OAuth form
+              instead.
             </li>
             <li>
               <strong>Sign-in page:</strong> with the QR code or a pasted token, the token stays in the page's
@@ -162,6 +163,16 @@
             address, browser data and your CAPTCHA answer. Your token stays in the page's memory while the tab is open
             until you press Allow or close it.
           </p>
+          <h3 id="logs">2.5 Operational logs</h3>
+          <p>
+            We have turned on Cloudflare Workers Logs (invocation logs) for the Worker. For each request these record
+            technical metadata — the time, HTTP method, the request URL including its query string, the response status
+            and outcome, and resource usage — together with anything the Worker writes to the console. The Worker does
+            not write request bodies, tokens, headers or Discord/UniFi payloads to the console, so those are not in the
+            logs. Because the full URL is recorded, the <code>?token=</code> query form would place your credential in
+            these logs; use the header or OAuth form instead. Cloudflare keeps these logs under its own Workers Logs
+            retention, and we use them only to run and debug the service.
+          </p>
         </section>
 
         <section id="what-we-do-not-collect">
@@ -170,13 +181,13 @@
             <li>No dismcp accounts, usernames, email addresses or passwords.</li>
             <li>No cookies, device fingerprints, advertising identifiers or cross-site tracking.</li>
             <li>No analytics, telemetry, heatmaps, session replay or A/B testing.</li>
-            <li>No application request logs, IP-based profiles, or logs of tokens, headers or query strings.</li>
+            <li>No IP-based profiles, and no logging of request bodies, Discord or UniFi payloads, tokens or headers. (Request URLs are recorded in operational logs; see <a href="#logs">section 2.5</a>.)</li>
             <li>No stored copies of your Discord messages, channels, servers, members, friends, relationships or profile.</li>
             <li>No sale, rental or sharing of personal data for marketing or any other purpose. We do not hold any.</li>
           </ul>
           <p>
-            We do not operate a Worker observability or logging pipeline: <code>observability</code> is disabled in
-            <code>wrangler.jsonc</code>, and the application code emits no <code>console.log</code> of request data.
+            The Worker's own code writes no <code>console.log</code> of request data. We do run Cloudflare Workers
+            Logs (invocation logs); what they contain is described in <a href="#logs">section 2.5</a>.
           </p>
         </section>
 
@@ -193,8 +204,9 @@
               network and technical data (such as IP address, TLS handshake details, request method, hostname, timing
               and security signals) to route and protect the connection, as described in
               <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener noreferrer">Cloudflare's Privacy Policy</a>.
-              Cloudflare may also process aggregated operational data under its own account terms. dismcp does not
-              configure Workers Logs or any analytics product, and does not access or export such data.
+              Cloudflare may also process aggregated operational data under its own account terms. dismcp uses
+              Cloudflare Workers Logs (see <a href="#logs">section 2.5</a>) but configures no analytics product, and
+              does not export log data elsewhere.
             </li>
             <li>
               <strong>Discord Inc.</strong> receives the API calls and remote-auth connections that dismcp makes on
@@ -244,11 +256,12 @@
         <section id="retention">
           <h2>6. Retention</h2>
           <p>
-            We do not retain personal data. Tokens, API payloads and QR session state exist only in memory for the
-            duration of a single request or login session and are then discarded or overwritten. QR sessions end on
-            completion, cancellation or timeout (at most five minutes). Infrastructure providers such as Cloudflare
-            and Discord may retain their own technical logs and account data for their own periods under their
-            policies, outside our control; we do not receive or store those logs.
+            We keep no database of personal data. Tokens, API payloads and QR session state exist only in memory for
+            the duration of a single request or login session and are then discarded or overwritten. QR sessions end on
+            completion, cancellation or timeout (at most five minutes). Cloudflare Workers Logs (see
+            <a href="#logs">section 2.5</a>) are kept for Cloudflare's own Workers Logs retention period and then
+            dropped. Infrastructure providers such as Cloudflare and Discord may retain further technical logs and
+            account data under their own policies, outside our control.
           </p>
         </section>
 

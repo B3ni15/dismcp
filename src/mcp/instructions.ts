@@ -10,7 +10,7 @@ HOW TO USE
 - Prefer the specific tools. For any endpoint not covered, use discord_api_request with a path relative to https://discord.com/api/v10 (for example "/users/@me/guilds").
 
 AUTHENTICATION
-- This server stores nothing. The MCP client signs in through OAuth and sends an encrypted access token with every request. A raw Discord token (X-Discord-Token header, Authorization: Bearer header, or ?token= query parameter) also works.
+- This server keeps no account database. The MCP client signs in through OAuth and sends an encrypted access token with every request. A raw Discord token (X-Discord-Token header, Authorization: Bearer header, or ?token= query parameter) also works.
 - If a tool says the account is not connected, or Discord returns 401/403, tell the user to re-authenticate the Discord server in their MCP client (Claude Code: /mcp) and retry. Setup instructions: https://mcp.devbeni.lol/#discord
 
 RATE LIMITS AND ERRORS

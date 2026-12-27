@@ -50,7 +50,7 @@ export function loginRequiredMessage(reason = "No Discord token was provided."):
   return [
     reason,
     "",
-    "This MCP server stores nothing. Your Discord user token must be supplied with each request:",
+    "This MCP server keeps no account database; your Discord user token must be supplied with each request:",
     "  • header  X-Discord-Token: <token>",
     "  • header  Authorization: Bearer <token>",
     "  • or URL  https://mcp.devbeni.lol/discord/mcp?token=<token>",

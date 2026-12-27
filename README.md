@@ -37,7 +37,7 @@ Sign-in page ◀── token delivered once ── QrSession Durable Object (mem
 | Discord QR sign-in | `src/qr/*` |
 | Docs, sign-in page, legal pages, icons | `public/` |
 
-Nothing is written to a database, KV, R2 or Durable Object storage, and there are no cookies, analytics or application logs. OAuth client IDs, codes (60 s) and access tokens are encrypted values bound to one server.
+Nothing is written to a database, KV, R2 or Durable Object storage, and there are no cookies or analytics. Cloudflare Workers Logs (invocation logs) are enabled; they record request metadata including the URL, so prefer a header or OAuth over `?token=`. OAuth client IDs, codes (60 s) and access tokens are encrypted values bound to one server.
 
 ## Discord limits
 
@@ -49,7 +49,7 @@ The first one found is used:
 
 1. `X-Discord-Token: <token>` for Discord, `X-API-Key: <key>` for UniFi
 2. `Authorization: Bearer <credential>`
-3. `?token=<credential>`, which can end up in logs
+3. `?token=<credential>`, which is recorded in request logs
 
 Access tokens cannot be revoked one by one: change your Discord password, delete the UniFi API key, or rotate `TOKEN_KEY` (everyone's).
 
@@ -75,7 +75,7 @@ For `npm run dev`, put `TOKEN_KEY=<value>` in `.dev.vars` (git-ignored).
 - static assets from `./public` bound as `ASSETS` with `run_worker_first: true`;
 - the `QR_SESSION` Durable Object binding for `QrSession` and its `v1` SQLite-class migration (storage is never written);
 - custom-domain routes for `mcp.devbeni.lol` and the original `dismcp.devbeni.lol` — change them to your domain or remove them to use `workers.dev`;
-- `observability.enabled: false`.
+- `observability`: Cloudflare Workers Logs (invocation logs) enabled.
 
 If you host on another domain, update `SITE_URL` in `src/auth.ts` and `allowedOriginHostnames` in `src/index.ts` so login guidance and CORS point to your deployment.
 
@@ -100,8 +100,8 @@ npm run typecheck  # tsc --noEmit
 
 ## Privacy & security
 
-- **Zero storage:** no D1, KV, R2, cookies, `localStorage`, `sessionStorage`, analytics or application logs.
-- **Token handling:** tokens are read per request, used only for that Discord API call, never logged, and redacted (`***`) from error messages.
+- **No database:** no D1, KV, R2, cookies, `localStorage`, `sessionStorage` or analytics. Cloudflare Workers Logs (invocation logs) are on and record request metadata, including the URL.
+- **Token handling:** tokens are read per request, used only for that API call, never written to storage, never emitted to the console by the app, and redacted (`***`) from error messages. The `?token=` URL form does appear in request logs — prefer a header or OAuth.
 - **Headers:** strict Content-Security-Policy (no inline scripts/styles, no third-party origins except Discord's CDN for the avatar), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` on MCP/API responses, and `Permissions-Policy` disabling camera, microphone and geolocation.
 - **CORS:** browser origins for `/mcp` are restricted to `mcp.devbeni.lol`, `dismcp.devbeni.lol`, `localhost` and `127.0.0.1`; non-browser MCP clients are unaffected.
 - **Ephemeral QR session:** random unguessable session ID, one-time RSA key pair, single token delivery, no Durable Object storage writes.
