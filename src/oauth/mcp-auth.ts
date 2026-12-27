@@ -1,6 +1,7 @@
 import { extractToken } from "../auth";
 import { jsonResponse } from "../http";
-import { DISCORD, type Service } from "../services";
+import type { Service } from "../mcp/service";
+import { DISCORD } from "../services";
 import { servicePurpose, unseal } from "./seal";
 import { ACCESS_TOKEN_PREFIX } from "./server";
 
@@ -10,7 +11,9 @@ function unauthorized(request: Request, service: Service, invalid: boolean): Res
   const response = jsonResponse(
     {
       error: invalid ? "invalid_token" : "unauthorized",
-      error_description: `Sign in through your MCP client, or send a ${service.credential}.`,
+      error_description: service.upstream
+        ? "Sign in through your MCP client."
+        : `Sign in through your MCP client, or send a ${service.credential}.`,
     },
     401,
   );
@@ -31,10 +34,13 @@ export async function authorizeMcp(
 ): Promise<{ token: string } | { response: Response }> {
   const token = extractToken(request, service.header);
   if (!token) return { response: unauthorized(request, service, false) };
-  if (!token.startsWith(ACCESS_TOKEN_PREFIX)) return { token };
+  if (!token.startsWith(ACCESS_TOKEN_PREFIX)) {
+    return service.upstream ? { response: unauthorized(request, service, true) } : { token };
+  }
 
   const access = key
-    ? await unseal<{ t: string }>(key, servicePurpose("access", service.id), token.slice(ACCESS_TOKEN_PREFIX.length))
+    ? await unseal<{ t: string; e?: number }>(key, servicePurpose("access", service.id), token.slice(ACCESS_TOKEN_PREFIX.length))
     : null;
-  return access ? { token: access.t } : { response: unauthorized(request, service, true) };
+  const valid = access && (access.e === undefined || access.e > Date.now());
+  return valid ? { token: access.t } : { response: unauthorized(request, service, true) };
 }

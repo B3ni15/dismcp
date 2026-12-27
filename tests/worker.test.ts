@@ -3,9 +3,9 @@ import {
   HTML_CSP,
   jsonResponse,
   readJsonBody,
-  validateDiscordToken,
   withSecurityHeaders,
 } from "../src/http";
+import { validateDiscordToken } from "../src/discord/client";
 
 describe("HTTP helpers", () => {
   it("marks JSON responses as no-store with nosniff", async () => {

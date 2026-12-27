@@ -20,6 +20,7 @@
 
 .svc-discord { --accent: #9aa3ff; }
 .svc-unifi { --accent: #5cabff; }
+.svc-tiktok { --accent: #ff7f9c; }
 
 /* ---------- Base ---------- */
 
@@ -111,7 +112,9 @@ pre code { font-size: 13px; }
 .btn-secondary { background: transparent; color: var(--ink); border-color: var(--line-strong); }
 .btn-secondary:hover, .btn-ghost:hover { background: var(--hover); }
 .btn-ghost { background: transparent; color: var(--body); }
+a.btn { text-decoration: none; }
 .btn-block { width: 100%; }
+.start-address { margin-bottom: 18px; }
 
 .link-button {
   padding: 0;
@@ -196,7 +199,7 @@ pre code { font-size: 13px; }
 
 /* ---------- MCP cards ---------- */
 
-.mcp-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 40px; }
+.mcp-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 40px; }
 
 .mcp-card {
   display: flex;

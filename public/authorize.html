@@ -99,7 +99,7 @@
         </div>
 
         <div id="consent-panel" class="login-body" hidden>
-          <div class="account">
+          <div id="consent-account" class="account">
               <div class="avatar" aria-hidden="true"><span id="user-initial">?</span><img id="user-avatar" alt="" hidden></div>
               <div class="account-text">
                 <p class="account-label">Signed in as</p>
@@ -112,6 +112,9 @@
             <button id="deny" class="btn btn-secondary" type="button">Cancel</button>
             <button id="allow" class="btn btn-primary" type="button">Allow</button>
           </div>
+          <p id="consent-terms" class="hint" hidden>
+            By continuing you accept our <a href="/terms/">Terms</a> and <a href="/privacy/">Privacy Policy</a>.
+          </p>
           <p id="consent-done" class="hint" role="status" hidden>Allowed. You can close this page and return to your client.</p>
         </div>
 

@@ -52,7 +52,7 @@
 
       <main class="doc-content legal-content">
         <h1>Privacy Policy</h1>
-        <p class="updated">Last updated: December 27, 2026</p>
+        <p class="updated">Last updated: December 28, 2026</p>
         <p class="doc-lead">
           dismcp is built to know as little about you as technically possible. This policy explains, in plain
           language, what is processed when you use <a href="https://mcp.devbeni.lol">mcp.devbeni.lol</a>, why,
@@ -60,8 +60,8 @@
         </p>
 
         <div class="legal-box">
-          <strong>Almost no data by design.</strong> dismcp has no database, no KV or R2 buckets, no analytics and no
-          cookies, and never stores your token. It does keep Cloudflare's operational request logs (see
+          <strong>Almost no data by design.</strong> dismcp has no database, no KV or R2 buckets, and no analytics,
+          and never stores your token. Its only cookie protects a TikTok sign-in for 10 minutes at most. It does keep Cloudflare's operational request logs (see
           <a href="#logs">section 2.5</a>); because those record the request URL, use the header or OAuth form rather
           than <code>?token=</code>.
         </div>
@@ -118,6 +118,21 @@
             through memory for that single request and are not recorded.
           </p>
 
+          <h3 id="tiktok">TikTok sign-in</h3>
+          <p>
+            For the TikTok server you sign in on TikTok's own page, so we never see your password. TikTok then gives the
+            Worker an access token and a refresh token for the permissions you allowed: your profile and its numbers, your
+            public videos, and sending videos to your drafts. Both are returned to your MCP client encrypted and are not
+            stored by us. They are sent only to TikTok. Your profile and video data pass through memory for a single
+            request. When you send a draft, the Worker downloads the video from the link you give and passes it on to
+            TikTok without keeping a copy.
+          </p>
+          <p>
+            While you are on TikTok's page, one strictly necessary cookie (<code>__Host-signin</code>, a random number)
+            makes sure the sign-in ends in the browser that started it. It is deleted when you come back, and expires
+            after 10 minutes. You can withdraw access at any time in the TikTok app, where you manage connected apps.
+          </p>
+
           <h3>2.2 Discord API requests and responses</h3>
           <p>
             When your agent calls a dismcp tool, the Worker forwards the request to
@@ -155,7 +170,8 @@
 
           <h3>2.4 Login page in your browser</h3>
           <p>
-            The login page is served by Cloudflare Workers Static Assets. It does not set cookies, does not use
+            The login page is served by Cloudflare Workers Static Assets. It sets no cookies except the one described under
+            <a href="#tiktok">TikTok sign-in</a>, does not use
             <code>localStorage</code> or <code>sessionStorage</code>, and does not load analytics or pixels. To show
             you which account you are signing in with, it loads that account's avatar from Discord's CDN
             (<code>cdn.discordapp.com</code>), so Discord sees your IP address. If Discord requires a CAPTCHA to finish
@@ -179,9 +195,9 @@
           <h2>3. What we never collect</h2>
           <ul>
             <li>No dismcp accounts, usernames, email addresses or passwords.</li>
-            <li>No cookies, device fingerprints, advertising identifiers or cross-site tracking.</li>
+            <li>No tracking cookies, device fingerprints, advertising identifiers or cross-site tracking.</li>
             <li>No analytics, telemetry, heatmaps, session replay or A/B testing.</li>
-            <li>No IP-based profiles, and no logging of request bodies, Discord or UniFi payloads, tokens or headers. (Request URLs are recorded in operational logs; see <a href="#logs">section 2.5</a>.)</li>
+            <li>No IP-based profiles, and no logging of request bodies, Discord, UniFi or TikTok payloads, tokens or headers. (Request URLs are recorded in operational logs; see <a href="#logs">section 2.5</a>.)</li>
             <li>No stored copies of your Discord messages, channels, servers, members, friends, relationships or profile.</li>
             <li>No sale, rental or sharing of personal data for marketing or any other purpose. We do not hold any.</li>
           </ul>
@@ -222,6 +238,10 @@
             <li>
               <strong>Ubiquiti Inc.</strong> receives the API calls the UniFi server makes with your API key, under
               <a href="https://www.ui.com/legal/privacypolicy/" target="_blank" rel="noopener noreferrer">Ubiquiti's Privacy Policy</a>.
+            </li>
+            <li>
+              <strong>TikTok</strong> receives your sign-in and the API calls the TikTok server makes for you, under
+              <a href="https://www.tiktok.com/legal/privacy-policy-eea" target="_blank" rel="noopener noreferrer">TikTok's Privacy Policy</a>.
             </li>
             <li>
               <strong>GitHub, Inc.</strong> hosts the dismcp source code, documentation and issue tracker. Visiting
@@ -353,7 +373,7 @@
 
     <footer class="site-footer">
       <div class="container footer-inner">
-        <p>© 2026 devbeni. MIT license. Not affiliated with Discord Inc. or Ubiquiti Inc.</p>
+        <p>© 2026 devbeni. MIT license. Not affiliated with Discord Inc., Ubiquiti Inc. or TikTok.</p>
         <nav class="footer-nav" aria-label="Footer">
           <a href="/privacy/">Privacy</a>
           <a href="/terms/">Terms</a>

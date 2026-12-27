@@ -4,40 +4,42 @@ Open-source, zero-storage remote MCP servers on Cloudflare Workers, all on one d
 
 | | Server | Address | Sign in with | Tools |
 |---|---|---|---|---|
-| <img src="public/icons/discord.png" width="48" alt=""> | **Discord** | `https://mcp.devbeni.lol/discord/mcp` | QR code from the Discord app, or a token | 53 |
-| <img src="public/icons/unifi.png" width="48" alt=""> | **UniFi** | `https://mcp.devbeni.lol/unifi/mcp` | API key from UniFi Site Manager | 22 |
+| <img src="public/icons/discord.png" width="48" alt=""> | **Discord** | `https://discord.mcp.devbeni.lol/mcp` | QR code from the Discord app, or a token | 53 |
+| <img src="public/icons/unifi.png" width="48" alt=""> | **UniFi** | `https://unifi.mcp.devbeni.lol/mcp` | API key from UniFi Site Manager | 22 |
+| <img src="public/icons/tiktok.png" width="48" alt=""> | **TikTok** | `https://tiktok.mcp.devbeni.lol/mcp` | TikTok's own page, in one click | 5 |
 
 ```bash
-claude mcp add --transport http discord https://mcp.devbeni.lol/discord/mcp
-claude mcp add --transport http unifi https://mcp.devbeni.lol/unifi/mcp
+claude mcp add --transport http discord https://discord.mcp.devbeni.lol/mcp
+claude mcp add --transport http unifi https://unifi.mcp.devbeni.lol/mcp
+claude mcp add --transport http tiktok https://tiktok.mcp.devbeni.lol/mcp
 ```
 
 Then run `/mcp` in Claude Code and choose **Authenticate**. Other clients with OAuth support need only the address. Full documentation: https://mcp.devbeni.lol
 
-The original address, `https://dismcp.devbeni.lol/mcp`, still works for Discord.
-
-> **Disclaimer:** not affiliated with Discord Inc. or Ubiquiti Inc. Automating a Discord user account (a "self-bot") can violate Discord's Terms of Service and may end in a permanent ban. See the [Terms of Service](https://mcp.devbeni.lol/terms/).
+> **Disclaimer:** not affiliated with Discord Inc., Ubiquiti Inc. or TikTok. Automating a Discord user account (a "self-bot") can violate Discord's Terms of Service and may end in a permanent ban. See the [Terms of Service](https://mcp.devbeni.lol/terms/).
 
 ## How it works
 
 ```
 MCP client ──(HTTPS + credential per request)──▶ Worker ─┬─ /discord/mcp ──▶ https://discord.com/api/v10
-                                                         └─ /unifi/mcp ────▶ https://api.ui.com
+                                                         ├─ /unifi/mcp ────▶ https://api.ui.com
+                                                         └─ /tiktok/mcp ───▶ https://open.tiktokapis.com
 Sign-in page ◀── token delivered once ── QrSession Durable Object (memory only)
 ```
 
 | Part | Location |
 |---|---|
 | Router | `src/index.ts` |
-| The list of servers: address, credential, validation | `src/services.ts` |
-| MCP server setup | `src/mcp/server.ts` |
-| Discord tools and client | `src/mcp/tools/*`, `src/discord/client.ts` |
-| UniFi tools and client | `src/unifi/*` |
+| The list of servers and their domains | `src/services.ts` |
+| Turns a server definition into an MCP server | `src/mcp/service.ts` |
+| One folder per server | `src/discord/`, `src/unifi/`, `src/tiktok/` |
 | OAuth, one issuer per server | `src/oauth/*` |
 | Discord QR sign-in | `src/qr/*` |
 | Docs, sign-in page, legal pages, icons | `public/` |
 
-Nothing is written to a database, KV, R2 or Durable Object storage, and there are no cookies or analytics. Cloudflare Workers Logs (invocation logs) are enabled; they record request metadata including the URL, so prefer a header or OAuth over `?token=`. OAuth client IDs, codes (60 s) and access tokens are encrypted values bound to one server.
+Every server folder has the same files: `service.ts` (the definition), `client.ts`, `instructions.ts`, `icon.ts`, and a `tools/` folder with one file per group. To add a server, copy that shape, list it in `src/services.ts`, and give it a domain in `wrangler.jsonc`.
+
+Nothing is written to a database, KV, R2 or Durable Object storage, and there is no analytics. The only cookie ties a TikTok sign-in to the browser that started it; it lasts 10 minutes at most. Cloudflare Workers Logs (invocation logs) are enabled; they record request metadata including the URL, so prefer a header or OAuth over `?token=`. OAuth client IDs, codes (60 s) and access tokens are encrypted values bound to one server.
 
 ## Discord limits
 
@@ -67,6 +69,19 @@ npx wrangler secret put TOKEN_KEY   # paste the value printed above
 npx wrangler deploy
 ```
 
+### TikTok
+
+Register an app at [developers.tiktok.com](https://developers.tiktok.com) with Login Kit and the Content Posting API, and the scopes `user.info.basic`, `user.info.profile`, `user.info.stats`, `video.list` and `video.upload`. Add `https://tiktok.<your-domain>/tiktok/callback` as the redirect URI, then:
+
+```bash
+npx wrangler secret put TIKTOK_CLIENT_KEY
+npx wrangler secret put TIKTOK_CLIENT_SECRET
+```
+
+Until TikTok has reviewed the app, only accounts added as sandbox target users can sign in. Without the two secrets the rest works and TikTok sign-in is off.
+
+### Development
+
 For `npm run dev`, put `TOKEN_KEY=<value>` in `.dev.vars` (git-ignored).
 
 `wrangler.jsonc` contains:
@@ -74,10 +89,10 @@ For `npm run dev`, put `TOKEN_KEY=<value>` in `.dev.vars` (git-ignored).
 - the Worker name and `src/index.ts` entry point;
 - static assets from `./public` bound as `ASSETS` with `run_worker_first: true`;
 - the `QR_SESSION` Durable Object binding for `QrSession` and its `v1` SQLite-class migration (storage is never written);
-- custom-domain routes for `mcp.devbeni.lol` and the original `dismcp.devbeni.lol` — change them to your domain or remove them to use `workers.dev`;
+- custom-domain routes: `mcp.devbeni.lol` for the docs and one domain per server, because Claude shows the favicon of the domain as the picture — change them to your domain or remove them to use `workers.dev`;
 - `observability`: Cloudflare Workers Logs (invocation logs) enabled.
 
-If you host on another domain, update `SITE_URL` in `src/auth.ts` and `allowedOriginHostnames` in `src/index.ts` so login guidance and CORS point to your deployment.
+If you host on another domain, update `SITE_URL` in `src/auth.ts`; login guidance and CORS follow it.
 
 Local development:
 
@@ -100,10 +115,10 @@ npm run typecheck  # tsc --noEmit
 
 ## Privacy & security
 
-- **No database:** no D1, KV, R2, cookies, `localStorage`, `sessionStorage` or analytics. Cloudflare Workers Logs (invocation logs) are on and record request metadata, including the URL.
+- **No database:** no D1, KV, R2, `localStorage`, `sessionStorage` or analytics. Cloudflare Workers Logs (invocation logs) are on and record request metadata, including the URL.
 - **Token handling:** tokens are read per request, used only for that API call, never written to storage, never emitted to the console by the app, and redacted (`***`) from error messages. The `?token=` URL form does appear in request logs — prefer a header or OAuth.
 - **Headers:** strict Content-Security-Policy (no inline scripts/styles, no third-party origins except Discord's CDN for the avatar), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` on MCP/API responses, and `Permissions-Policy` disabling camera, microphone and geolocation.
-- **CORS:** browser origins for `/mcp` are restricted to `mcp.devbeni.lol`, `dismcp.devbeni.lol`, `localhost` and `127.0.0.1`; non-browser MCP clients are unaffected.
+- **CORS:** browser origins for `/mcp` are restricted to `mcp.devbeni.lol`, the servers' own domains, `localhost` and `127.0.0.1`; non-browser MCP clients are unaffected.
 - **Ephemeral QR session:** random unguessable session ID, one-time RSA key pair, single token delivery, no Durable Object storage writes.
 - **Hosting reality:** Cloudflare and Discord process standard network metadata as any host and API provider does, under their own policies. See the [Privacy Policy](https://mcp.devbeni.lol/privacy/) for the full explanation.
 
@@ -114,4 +129,4 @@ npm run typecheck  # tsc --noEmit
 
 ## License
 
-[MIT](./LICENSE) © 2026 devbeni. Not affiliated with Discord Inc.
+[MIT](./LICENSE) © 2026 devbeni. Not affiliated with Discord Inc., Ubiquiti Inc. or TikTok.

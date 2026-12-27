@@ -2,10 +2,12 @@
  * Stateless "sealed" values: AES-256-GCM over JSON, with the purpose bound as
  * additional data so a blob of one kind can never be used as another.
  */
-export type Purpose = "client" | "code" | "access" | "code:unifi" | "access:unifi";
+export type ServiceId = "discord" | "unifi" | "tiktok";
+type ServiceKind = "code" | "access" | "refresh" | "state";
+export type Purpose = "client" | ServiceKind | `${ServiceKind}:${ServiceId}`;
 
-/** Binds codes and access tokens to one service. Discord keeps the original names so issued tokens stay valid. */
-export function servicePurpose(kind: "code" | "access", service: "discord" | "unifi"): Purpose {
+/** Binds sealed values to one service. Discord keeps the original names so issued tokens stay valid. */
+export function servicePurpose(kind: ServiceKind, service: ServiceId): Purpose {
   return service === "discord" ? kind : `${kind}:${service}`;
 }
 

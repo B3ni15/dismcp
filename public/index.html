@@ -3,10 +3,11 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>MCP servers for Discord and UniFi: documentation</title>
-    <meta name="description" content="Remote MCP servers for Discord and UniFi. Add a URL to your AI client, sign in, and use your own account. Nothing is stored.">
+    <title>MCP servers for Discord, UniFi and TikTok: documentation</title>
+    <meta name="description" content="Remote MCP servers for Discord, UniFi and TikTok. Add a URL to your AI client, sign in, and use your own account. Nothing is stored.">
     <meta name="theme-color" content="#000000">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="/icons/mcp.png" type="image/png" sizes="512x512">
     <link rel="stylesheet" href="/styles.css">
   </head>
   <body>
@@ -42,6 +43,13 @@
             <li><a href="#unifi-tools">UniFi tools</a></li>
           </ul>
         </div>
+        <div class="side-group svc-tiktok">
+          <p class="side-title"><img src="/icons/tiktok.svg" alt="" width="18" height="18">TikTok</p>
+          <ul class="side-links">
+            <li><a href="#tiktok">TikTok sign-in</a></li>
+            <li><a href="#tiktok-tools">TikTok tools</a></li>
+          </ul>
+        </div>
         <div class="side-group">
           <p class="side-title">Reference</p>
           <ul class="side-links">
@@ -68,7 +76,7 @@
               <p>Read and send messages, and manage servers, channels, roles and members.</p>
               <dl>
                 <div><dt>Sign in with</dt><dd>QR code from the Discord app, or a token</dd></div>
-                <div><dt>Address</dt><dd><code>https://mcp.devbeni.lol/discord/mcp</code></dd></div>
+                <div><dt>Address</dt><dd><code>https://discord.mcp.devbeni.lol/mcp</code></dd></div>
                 <div><dt>Tools</dt><dd>53</dd></div>
               </dl>
               <a href="#discord">Set up Discord</a>
@@ -79,70 +87,76 @@
               <p>See consoles, devices, clients, WiFi and firewall rules, and call the rest of the UniFi API.</p>
               <dl>
                 <div><dt>Sign in with</dt><dd>API key from UniFi Site Manager</dd></div>
-                <div><dt>Address</dt><dd><code>https://mcp.devbeni.lol/unifi/mcp</code></dd></div>
+                <div><dt>Address</dt><dd><code>https://unifi.mcp.devbeni.lol/mcp</code></dd></div>
                 <div><dt>Tools</dt><dd>22</dd></div>
               </dl>
               <a href="#unifi">Set up UniFi</a>
+            </article>
+            <article class="mcp-card svc-tiktok">
+              <img src="/icons/tiktok.svg" alt="" width="72" height="72">
+              <h2>TikTok</h2>
+              <p>See your profile, videos and their numbers, and send videos to your drafts.</p>
+              <dl>
+                <div><dt>Sign in with</dt><dd>TikTok's own page, in one click</dd></div>
+                <div><dt>Address</dt><dd><code>https://tiktok.mcp.devbeni.lol/mcp</code></dd></div>
+                <div><dt>Tools</dt><dd>5</dd></div>
+              </dl>
+              <a href="#tiktok">Set up TikTok</a>
             </article>
           </div>
         </section>
 
         <section id="connect">
           <h2>Connect</h2>
-          <p>In Claude Code, add the servers you want:</p>
-          <pre><code>claude mcp add --transport http discord https://mcp.devbeni.lol/discord/mcp</code></pre>
-          <pre><code>claude mcp add --transport http unifi https://mcp.devbeni.lol/unifi/mcp</code></pre>
           <p>
-            Then run <code>/mcp</code>, pick the server and choose <strong>Authenticate</strong>. Your browser opens the
-            sign-in page. Check where access will be sent, sign in, and press <strong>Allow</strong>.
+            Every server works the same way: add its address to your client, sign in on the page that opens, check where
+            access will be sent, and allow it. The steps for each one are below.
           </p>
-          <p>Other clients that support remote servers need only the address:</p>
+          <p>Clients that support remote servers need only the address:</p>
           <pre><code>{
   "mcpServers": {
-    "discord": { "url": "https://mcp.devbeni.lol/discord/mcp" },
-    "unifi": { "url": "https://mcp.devbeni.lol/unifi/mcp" }
+    "discord": { "url": "https://discord.mcp.devbeni.lol/mcp" },
+    "unifi": { "url": "https://unifi.mcp.devbeni.lol/mcp" },
+    "tiktok": { "url": "https://tiktok.mcp.devbeni.lol/mcp" }
   }
 }</code></pre>
           <p>For clients that only run local servers, bridge with <code>mcp-remote</code>:</p>
           <pre><code>{
   "mcpServers": {
-    "discord": { "command": "npx", "args": ["-y", "mcp-remote", "https://mcp.devbeni.lol/discord/mcp"] }
+    "discord": { "command": "npx", "args": ["-y", "mcp-remote", "https://discord.mcp.devbeni.lol/mcp"] }
   }
 }</code></pre>
-          <div class="callout">
-            <p>The original address, <code>https://dismcp.devbeni.lol/mcp</code>, still works for Discord.</p>
-          </div>
         </section>
 
         <section id="discord" class="svc-discord">
           <div class="svc-head"><img src="/icons/discord.svg" alt="" width="52" height="52"><h2>Discord</h2></div>
-          <h3>QR code</h3>
+          <h3>Add it</h3>
+          <p>
+            <a class="btn btn-primary" href="https://claude.ai/customize/connectors?modal=add-custom-connector&amp;connectorName=Discord&amp;connectorUrl=https%3A%2F%2Fdiscord.mcp.devbeni.lol%2Fmcp" target="_blank" rel="noopener noreferrer">Add to Claude</a>
+          </p>
+          <p>In Claude Code, run this, then <code>/mcp</code> and <strong>Authenticate</strong>:</p>
+          <pre><code>claude mcp add --transport http discord https://discord.mcp.devbeni.lol/mcp</code></pre>
+          <h3>Sign in</h3>
           <ol>
             <li>Press <strong>Show QR code</strong> on the sign-in page.</li>
-            <li>In the Discord app on your phone, open <strong>Settings → Scan QR Code</strong> and scan it.</li>
-            <li>The page shows the avatar, name and ID of the account that scanned it. Confirm on your phone if it is the right one.</li>
+            <li>In the Discord app on your phone, open <strong>Settings → Scan QR Code</strong> and scan it within two minutes.</li>
+            <li>Check the avatar, name and ID on the page, and confirm on your phone.</li>
             <li>Press <strong>Allow</strong>.</li>
           </ol>
           <p>
-            A code works for about two minutes. Discord sometimes asks for a CAPTCHA before it finishes a QR sign-in.
-            This page cannot show one, so it tells you and you can try a new code or use a token.
+            If the code does not work, open the <strong>Token</strong> tab and paste a Discord user token. You see whose
+            account it is before you allow access.
           </p>
-          <h3>Token</h3>
-          <p>
-            Open the <strong>Token</strong> tab and paste a Discord user token. It is checked with Discord, and you see
-            whose account it is before you allow access.
-          </p>
+          <h3 id="discord-limits">Limits</h3>
+          <ul>
+            <li>About 60 calls a minute for each account. At most 10 of them can change something, such as sending a message or editing a role.</li>
+          </ul>
           <div class="callout callout-warn">
             <p>
               <strong>Your account is at risk.</strong> Automating a Discord user account can break Discord's Terms of
               Service and lead to a permanent ban. Consider a separate account for experiments.
             </p>
           </div>
-          <h3 id="discord-limits">Limits</h3>
-          <p>
-            To keep an agent from spamming, each account gets about 60 Discord calls a minute. At most 10 of them can
-            change something, such as sending a message, reacting or editing a role.
-          </p>
           <h3 id="discord-tools">Discord tools</h3>
           <p>
             Tools return Discord's raw JSON. Pass IDs as strings. <code>discord_api_request</code> reaches any endpoint
@@ -237,16 +251,27 @@
 
         <section id="unifi" class="svc-unifi">
           <div class="svc-head"><img src="/icons/unifi.svg" alt="" width="52" height="52"><h2>UniFi</h2></div>
-          <h3>API key</h3>
+          <h3>Add it</h3>
+          <p>
+            <a class="btn btn-primary" href="https://claude.ai/customize/connectors?modal=add-custom-connector&amp;connectorName=UniFi&amp;connectorUrl=https%3A%2F%2Funifi.mcp.devbeni.lol%2Fmcp" target="_blank" rel="noopener noreferrer">Add to Claude</a>
+          </p>
+          <p>In Claude Code, run this, then <code>/mcp</code> and <strong>Authenticate</strong>:</p>
+          <pre><code>claude mcp add --transport http unifi https://unifi.mcp.devbeni.lol/mcp</code></pre>
+          <h3>Sign in</h3>
           <ol>
             <li>Sign in at <a href="https://unifi.ui.com" target="_blank" rel="noopener noreferrer">unifi.ui.com</a> and open <strong>Settings → API Keys</strong>.</li>
             <li>Create a key and copy it. UniFi shows it once.</li>
-            <li>Paste it on the sign-in page. You see what the key can reach before you press <strong>Allow</strong>.</li>
+            <li>Paste it on the sign-in page and check what the key can reach.</li>
+            <li>Press <strong>Allow</strong>.</li>
           </ol>
           <p>
-            No open port or VPN is needed: requests go through UniFi's own cloud connector. The network tools need
-            console firmware 5.0.3 or newer. A key made on the console itself does not work here.
+            No open port or VPN is needed: requests go through UniFi's own cloud connector. A key made on the console
+            itself does not work here.
           </p>
+          <h3 id="unifi-limits">Limits</h3>
+          <ul>
+            <li>The network tools need an online console with firmware 5.0.3 or newer.</li>
+          </ul>
           <div class="callout callout-warn">
             <p>
               <strong>Give the key only what it needs.</strong> The dedicated tools only read, but
@@ -299,6 +324,59 @@
           </div>
         </section>
 
+        <section id="tiktok" class="svc-tiktok">
+          <div class="svc-head"><img src="/icons/tiktok.svg" alt="" width="52" height="52"><h2>TikTok</h2></div>
+          <h3>Add it</h3>
+          <p>
+            <a class="btn btn-primary" href="https://claude.ai/customize/connectors?modal=add-custom-connector&amp;connectorName=TikTok&amp;connectorUrl=https%3A%2F%2Ftiktok.mcp.devbeni.lol%2Fmcp" target="_blank" rel="noopener noreferrer">Add to Claude</a>
+          </p>
+          <p>In Claude Code, run this, then <code>/mcp</code> and <strong>Authenticate</strong>:</p>
+          <pre><code>claude mcp add --transport http tiktok https://tiktok.mcp.devbeni.lol/mcp</code></pre>
+          <h3>Sign in</h3>
+          <ol>
+            <li>Press <strong>Continue with TikTok</strong> on the sign-in page.</li>
+            <li>On TikTok's own page, sign in and check the account.</li>
+            <li>Leave every permission on, or some tools will not work.</li>
+            <li>Allow access. You are sent back to your client.</li>
+          </ol>
+          <p>
+            There is no key or token to copy, and the sign-in renews itself. You can end it at any time in the TikTok app,
+            where you manage the apps that can use your account.
+          </p>
+          <h3 id="tiktok-limits">Limits</h3>
+          <ul>
+            <li>It cannot post directly, and it has no comments, direct messages, search or feed.</li>
+            <li>A draft can be 64 MB at most, and TikTok allows 5 unposted drafts in 24 hours.</li>
+          </ul>
+          <div class="callout callout-warn">
+            <p>
+              <strong>Invited accounts only for now.</strong> TikTok lets a new app serve only invited accounts until it
+              has reviewed it.
+            </p>
+          </div>
+          <h3 id="tiktok-tools">TikTok tools</h3>
+          <p>
+            Uploads land in your drafts. You get a notification, and you finish and post the video in the TikTok app.
+          </p>
+          <div class="tools">
+            <details>
+              <summary>Profile and videos <span>3</span></summary>
+              <ul>
+                <li>tiktok_get_profile</li>
+                <li>tiktok_list_videos</li>
+                <li>tiktok_get_videos</li>
+              </ul>
+            </details>
+            <details>
+              <summary>Drafts <span>2</span></summary>
+              <ul>
+                <li>tiktok_upload_draft</li>
+                <li>tiktok_get_upload_status</li>
+              </ul>
+            </details>
+          </div>
+        </section>
+
         <section id="authentication">
           <h2>Authentication</h2>
           <p>
@@ -307,7 +385,10 @@
             refused by the other.
           </p>
           <p>
-            Clients without OAuth can send the credential themselves. The first one found is used:
+            TikTok access tokens last about two hours, and the client renews them. The other two do not expire.
+          </p>
+          <p>
+            Discord and UniFi also work in clients without OAuth, which can send the credential themselves. The first one found is used:
           </p>
           <div class="table-wrap">
             <table>
@@ -319,25 +400,30 @@
               </tbody>
             </table>
           </div>
-          <pre><code>claude mcp add --transport http discord https://mcp.devbeni.lol/discord/mcp --header "X-Discord-Token: &lt;YOUR_DISCORD_TOKEN&gt;"</code></pre>
+          <pre><code>claude mcp add --transport http discord https://discord.mcp.devbeni.lol/mcp --header "X-Discord-Token: &lt;YOUR_DISCORD_TOKEN&gt;"</code></pre>
           <p>
-            Access tokens cannot be revoked one by one. To cut access, change your Discord password or delete the UniFi
-            API key.
+            Access tokens cannot be revoked one by one. To cut access, change your Discord password, delete the UniFi API
+            key, or remove the app in TikTok.
           </p>
         </section>
 
         <section id="api">
           <h2>HTTP API</h2>
+          <p>
+            Each server answers on its own domain. They also share <code>mcp.devbeni.lol</code>, where the paths start with
+            the server's name, such as <code>/discord/mcp</code>.
+          </p>
           <p>Errors are JSON, <code>{"error":"..."}</code>, with a matching status. Request bodies are limited to 64 KiB.</p>
           <div class="table-wrap">
             <table>
               <thead><tr><th>Method</th><th>Path</th><th>Purpose</th></tr></thead>
               <tbody>
-                <tr><td>POST</td><td><code>/discord/mcp</code>, <code>/unifi/mcp</code></td><td>MCP over Streamable HTTP</td></tr>
-                <tr><td>GET</td><td><code>/.well-known/oauth-protected-resource/{server}/mcp</code></td><td>Points to the issuer</td></tr>
-                <tr><td>GET</td><td><code>/.well-known/oauth-authorization-server/{server}</code></td><td>OAuth metadata</td></tr>
-                <tr><td>POST</td><td><code>/{server}/register</code>, <code>/{server}/token</code></td><td>Client registration and code exchange</td></tr>
-                <tr><td>GET</td><td><code>/{server}/authorize</code></td><td>Sign-in page</td></tr>
+                <tr><td>POST</td><td><code>/mcp</code></td><td>MCP over Streamable HTTP</td></tr>
+                <tr><td>GET</td><td><code>/.well-known/oauth-protected-resource/mcp</code></td><td>Points to the issuer</td></tr>
+                <tr><td>GET</td><td><code>/.well-known/oauth-authorization-server</code></td><td>OAuth metadata</td></tr>
+                <tr><td>POST</td><td><code>/register</code>, <code>/token</code></td><td>Client registration, code exchange and renewal</td></tr>
+                <tr><td>GET</td><td><code>/authorize</code></td><td>Sign-in page</td></tr>
+                <tr><td>GET</td><td><code>/tiktok/callback</code></td><td>TikTok sends the browser back here</td></tr>
                 <tr><td>POST</td><td><code>/api/qr/start</code></td><td>Start a Discord QR sign-in</td></tr>
                 <tr><td>GET</td><td><code>/api/qr/status?id=…</code></td><td>Poll it. Shows the account once scanned, and returns the token once</td></tr>
                 <tr><td>POST</td><td><code>/api/qr/cancel?id=…</code></td><td>Cancel it</td></tr>
@@ -364,17 +450,24 @@ npx wrangler login
 npx wrangler secret put TOKEN_KEY   # 32 random bytes, base64
 npx wrangler deploy</code></pre>
           <p>
-            The Discord limits are in <code>ratelimits</code> in <code>wrangler.jsonc</code>. Set your own domain in <code>routes</code> in <code>wrangler.jsonc</code>, in <code>SITE_URL</code> in
-            <code>src/auth.ts</code>, and in <code>allowedOriginHostnames</code> in <code>src/index.ts</code>.
+            For TikTok, register an app with Login Kit and the Content Posting API at
+            <a href="https://developers.tiktok.com" target="_blank" rel="noopener noreferrer">developers.tiktok.com</a>,
+            add <code>https://tiktok.your-domain/tiktok/callback</code> as its redirect URI, and store its key and secret as the
+            secrets <code>TIKTOK_CLIENT_KEY</code> and <code>TIKTOK_CLIENT_SECRET</code>.
+          </p>
+          <p>
+            The Discord limits are in <code>ratelimits</code> in <code>wrangler.jsonc</code>. Set your own domains in
+            <code>routes</code> in the same file and in <code>SITE_URL</code> in <code>src/auth.ts</code>. A server gets
+            its own domain when the name starts with <code>discord.</code>, <code>unifi.</code> or <code>tiktok.</code>
           </p>
         </section>
 
         <section id="privacy">
           <h2>Privacy</h2>
           <ul>
-            <li><strong>No database.</strong> No database, KV, R2, cookies or analytics.</li>
+            <li><strong>No database.</strong> No database, KV, R2 or analytics. The only cookie protects a TikTok sign-in and is deleted when it ends.</li>
             <li><strong>Operational logs are on.</strong> Cloudflare request logs record request URLs, so prefer a header or OAuth over <code>?token=</code>. Request bodies and tokens are not logged.</li>
-            <li><strong>Credentials pass through.</strong> Each request's credential is used for that one call to Discord or UniFi, and removed from error messages.</li>
+            <li><strong>Credentials pass through.</strong> Each request's credential is used for that one call to Discord, UniFi or TikTok, and removed from error messages.</li>
             <li><strong>QR sign-ins live in memory.</strong> The token is handed to your browser once and then cleared.</li>
             <li><strong>Avatars come from Discord.</strong> The sign-in page loads the picture from Discord's CDN. It is the only outside request the site makes.</li>
           </ul>
@@ -403,7 +496,7 @@ npx wrangler deploy</code></pre>
 
     <footer class="site-footer">
       <div class="container footer-inner">
-        <p>© 2026 devbeni. MIT license. Not affiliated with Discord Inc. or Ubiquiti Inc.</p>
+        <p>© 2026 devbeni. MIT license. Not affiliated with Discord Inc., Ubiquiti Inc. or TikTok.</p>
         <nav class="footer-nav" aria-label="Footer">
           <a href="/privacy/">Privacy</a>
           <a href="/terms/">Terms</a>

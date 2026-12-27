@@ -3,11 +3,20 @@
  * and access tokens are sealed blobs, so nothing is stored.
  */
 import { jsonResponse, readJsonBody } from "../http";
-import { DISCORD, MCP_ENDPOINTS, SERVICES, type Service } from "../services";
+import type { Service } from "../mcp/service";
+import { DISCORD, SERVICES, endpointsFor, serviceForHost } from "../services";
+import type { Env } from "../env";
 import { describeRedirect, isAllowedRedirectUri, matchesRedirectUri } from "./redirect";
 import { seal, servicePurpose, toBase64Url, unseal } from "./seal";
+import type { UpstreamTokens } from "./upstream";
 
 export const ACCESS_TOKEN_PREFIX = "dmcp_";
+
+const REFRESH_TOKEN_PREFIX = "dmcr_";
+const STATE_COOKIE = "__Host-signin";
+const STATE_TTL_MS = 10 * 60_000;
+/** Clients refresh this long before the platform's own expiry. */
+const EXPIRY_MARGIN_MS = 60_000;
 
 const CODE_TTL_MS = 60_000;
 const MAX_REDIRECT_URIS = 5;
@@ -28,6 +37,25 @@ interface Code {
   r: string;
   h: string;
   e: number;
+  /** Platform sign-ins only: refresh token and access token expiry. */
+  f?: string;
+  x?: number;
+}
+
+/** What has to survive the trip to the platform's sign-in page. */
+interface PendingSignIn {
+  c: string;
+  r: string;
+  h: string;
+  s: string | null;
+  /** Must match the cookie, so only the browser that pressed the button can finish. */
+  n: string;
+  e: number;
+}
+
+interface Context {
+  env: Partial<Env>;
+  fetchImpl: typeof fetch;
 }
 
 function oauthError(error: string, description: string, status = 400): Response {
@@ -42,14 +70,15 @@ function withCors(response: Response): Response {
   return new Response(response.body, { status: response.status, headers });
 }
 
-function metadata(path: string, origin: string): object | null {
+function metadata({ pathname: path, origin, hostname }: URL): object | null {
+  const endpoints = endpointsFor(hostname);
   if (path === "/.well-known/oauth-protected-resource") path += "/mcp";
-  const resource = MCP_ENDPOINTS.find((entry) => path === `/.well-known/oauth-protected-resource${entry.path}`);
+  const resource = endpoints.find((entry) => path === `/.well-known/oauth-protected-resource${entry.path}`);
   if (resource) {
     return { resource: origin + resource.path, authorization_servers: [origin + resource.base] };
   }
   // Each service is its own issuer (RFC 8414 path form), so a sign-in can never land on the wrong one.
-  const server = MCP_ENDPOINTS.find((entry) => path === `/.well-known/oauth-authorization-server${entry.base}`);
+  const server = endpoints.find((entry) => path === `/.well-known/oauth-authorization-server${entry.base}`);
   if (server) {
     const issuer = origin + server.base;
     return {
@@ -58,7 +87,7 @@ function metadata(path: string, origin: string): object | null {
       token_endpoint: `${issuer}/token`,
       registration_endpoint: `${issuer}/register`,
       response_types_supported: ["code"],
-      grant_types_supported: ["authorization_code"],
+      grant_types_supported: server.service.upstream ? ["authorization_code", "refresh_token"] : ["authorization_code"],
       code_challenge_methods_supported: ["S256"],
       token_endpoint_auth_methods_supported: ["none"],
     };
@@ -109,7 +138,23 @@ async function clientInfo(url: URL, key: string): Promise<Response> {
   return jsonResponse({ client_name: client.n, ...describeRedirect(redirectUri as string) });
 }
 
-async function approve(request: Request, key: string, fetchImpl?: typeof fetch): Promise<Response> {
+/** Sends the browser back to the MCP client with an authorization code. */
+async function clientRedirect(key: string, service: Service, code: Code, state: unknown): Promise<string> {
+  const target = new URL(code.r);
+  target.searchParams.set("code", await seal(key, servicePurpose("code", service.id), code));
+  if (typeof state === "string") target.searchParams.set("state", state);
+  return target.href;
+}
+
+function stateCookie(value: string, maxAge: number): string {
+  return `${STATE_COOKIE}=${value}; Path=/; Max-Age=${maxAge}; Secure; HttpOnly; SameSite=Lax`;
+}
+
+function accessExpiry(tokens: UpstreamTokens): number {
+  return Date.now() + tokens.expiresIn * 1000 - EXPIRY_MARGIN_MS;
+}
+
+async function approve(request: Request, key: string, { env, fetchImpl }: Context): Promise<Response> {
   const parsed = await readJsonBody<Record<string, unknown>>(request);
   if (!parsed.ok) return parsed.response;
   const body = parsed.body ?? {};
@@ -126,6 +171,25 @@ async function approve(request: Request, key: string, fetchImpl?: typeof fetch):
   }
   const service = SERVICES.find((entry) => entry.id === body.service);
   if (!service) return oauthError("invalid_request", "Unknown service.");
+  if (service.upstream) {
+    const nonce = toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+    const pending: PendingSignIn = {
+      c: client_id as string,
+      r: redirect_uri as string,
+      h: code_challenge,
+      s: typeof state === "string" ? state : null,
+      n: nonce,
+      e: Date.now() + STATE_TTL_MS,
+    };
+    const sealed = await seal(key, servicePurpose("state", service.id), pending);
+    const target = service.upstream.authorizeUrl(env, callbackUrl(request, service), sealed);
+    if (!target) return oauthError("server_error", "This sign-in is not set up on the server yet.", 503);
+    const response = jsonResponse({ redirect_to: target });
+    response.headers.set("Set-Cookie", stateCookie(nonce, STATE_TTL_MS / 1000));
+    return response;
+  }
+  if (!service.validate) return oauthError("invalid_request", "Unknown service.");
+
   const token = typeof body.credential === "string" ? body.credential.trim() : "";
   if (!token || token.length > MAX_TOKEN_LENGTH) return oauthError("invalid_request", `Missing ${service.credential}.`);
 
@@ -139,19 +203,105 @@ async function approve(request: Request, key: string, fetchImpl?: typeof fetch):
     h: code_challenge,
     e: Date.now() + CODE_TTL_MS,
   };
-  const target = new URL(redirect_uri as string);
-  target.searchParams.set("code", await seal(key, servicePurpose("code", service.id), code));
-  if (typeof state === "string") target.searchParams.set("state", state);
-  return jsonResponse({ redirect_to: target.href });
+  return jsonResponse({ redirect_to: await clientRedirect(key, service, code, state) });
 }
 
-async function token(request: Request, key: string, service: Service): Promise<Response> {
+function callbackUrl(request: Request, service: Service): string {
+  return `${new URL(request.url).origin}/${service.id}/callback`;
+}
+
+/** The platform's sign-in page sends the browser here. */
+async function callback(request: Request, key: string, service: Service, { env, fetchImpl }: Context): Promise<Response> {
+  const query = new URL(request.url).searchParams;
+  const pending = await unseal<PendingSignIn>(key, servicePurpose("state", service.id), query.get("state") ?? "");
+  const cookies = (request.headers.get("Cookie") ?? "").split(/;\s*/);
+  const headers = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "Set-Cookie": stateCookie("", 0) };
+  if (!pending || pending.e < Date.now() || !cookies.includes(`${STATE_COOKIE}=${pending.n}`)) {
+    return new Response("This sign-in has expired or was started in another browser. Start again from your MCP client.", {
+      status: 400,
+      headers: { ...headers, "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" },
+    });
+  }
+
+  const redirect = (location: string) => new Response(null, { status: 302, headers: { ...headers, Location: location } });
+  const fail = (error: string, description: string) => {
+    const target = new URL(pending.r);
+    target.searchParams.set("error", error);
+    target.searchParams.set("error_description", description);
+    if (pending.s !== null) target.searchParams.set("state", pending.s);
+    return redirect(target.href);
+  };
+
+  const upstreamCode = query.get("code");
+  if (!upstreamCode) return fail("access_denied", "The sign-in was cancelled.");
+  const result = await service.upstream!.exchange(env, upstreamCode, callbackUrl(request, service), fetchImpl);
+  if (!result.ok) return fail("server_error", "The platform did not finish the sign-in. Try again.");
+
+  const code: Code = {
+    t: result.tokens.access,
+    c: pending.c,
+    r: pending.r,
+    h: pending.h,
+    e: Date.now() + CODE_TTL_MS,
+    f: result.tokens.refresh,
+    x: accessExpiry(result.tokens),
+  };
+  return redirect(await clientRedirect(key, service, code, pending.s));
+}
+
+async function issueTokens(
+  key: string,
+  service: Service,
+  clientId: string,
+  access: string,
+  refresh?: string,
+  expiry?: number,
+): Promise<Response> {
+  return jsonResponse({
+    access_token: ACCESS_TOKEN_PREFIX + (await seal(key, servicePurpose("access", service.id), { t: access, e: expiry })),
+    token_type: "Bearer",
+    ...(expiry === undefined ? {} : { expires_in: Math.max(0, Math.floor((expiry - Date.now()) / 1000)) }),
+    ...(refresh === undefined
+      ? {}
+      : {
+          refresh_token:
+            REFRESH_TOKEN_PREFIX + (await seal(key, servicePurpose("refresh", service.id), { f: refresh, c: clientId })),
+        }),
+  });
+}
+
+/**
+ * shortcut: nothing is stored, so two refreshes at the same moment, or a lost answer, end the sign-in when the
+ * platform rotates its token. Add a Durable Object per sign-in if that happens in practice.
+ */
+async function refresh(form: URLSearchParams, key: string, service: Service, { env, fetchImpl }: Context): Promise<Response> {
+  const sealed = form.get("refresh_token") ?? "";
+  const grant = sealed.startsWith(REFRESH_TOKEN_PREFIX)
+    ? await unseal<{ f: string; c: string }>(
+        key,
+        servicePurpose("refresh", service.id),
+        sealed.slice(REFRESH_TOKEN_PREFIX.length),
+      )
+    : null;
+  if (!grant || form.get("client_id") !== grant.c) return oauthError("invalid_grant", "The refresh token is invalid.");
+
+  const result = await service.upstream!.refresh(env, grant.f, fetchImpl);
+  if (result.ok) {
+    return issueTokens(key, service, grant.c, result.tokens.access, result.tokens.refresh, accessExpiry(result.tokens));
+  }
+  return result.rejected
+    ? oauthError("invalid_grant", "The sign-in is no longer valid. Sign in again.")
+    : oauthError("temporarily_unavailable", "The platform could not refresh the sign-in. Try again later.", 503);
+}
+
+async function token(request: Request, key: string, service: Service, context: Context): Promise<Response> {
   const text = await request.text();
   if (text.length > 16 * 1024) return oauthError("invalid_request", "Request body too large.", 413);
   const form = new URLSearchParams(text);
 
+  if (service.upstream && form.get("grant_type") === "refresh_token") return refresh(form, key, service, context);
   if (form.get("grant_type") !== "authorization_code") {
-    return oauthError("unsupported_grant_type", "Only authorization_code is supported.");
+    return oauthError("unsupported_grant_type", "This grant type is not supported.");
   }
   const code = await unseal<Code>(key, servicePurpose("code", service.id), form.get("code") ?? "");
   const verifier = form.get("code_verifier") ?? "";
@@ -162,10 +312,7 @@ async function token(request: Request, key: string, service: Service): Promise<R
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
   if (toBase64Url(new Uint8Array(digest)) !== code.h) return invalid();
 
-  return jsonResponse({
-    access_token: ACCESS_TOKEN_PREFIX + (await seal(key, servicePurpose("access", service.id), { t: code.t })),
-    token_type: "Bearer",
-  });
+  return issueTokens(key, service, code.c, code.t, code.f, code.x);
 }
 
 type Handler = (key: string) => Promise<Response>;
@@ -174,11 +321,13 @@ type Handler = (key: string) => Promise<Response>;
 export async function handleOAuth(
   request: Request,
   key: string | undefined,
-  fetchImpl?: typeof fetch,
+  fetchImpl: typeof fetch = (input, init) => fetch(input, init),
+  env: Partial<Env> = {},
 ): Promise<Response | null> {
+  const context: Context = { env, fetchImpl };
   const url = new URL(request.url);
   const path = url.pathname;
-  const document = metadata(path, url.origin);
+  const document = metadata(url);
   const service = SERVICES.find((entry) => path.startsWith(`/${entry.id}/`));
   const endpoint = service ? path.slice(service.id.length + 1) : path;
 
@@ -194,12 +343,15 @@ export async function handleOAuth(
     handler = (secret) => register(request, secret);
   } else if (endpoint === "/token") {
     cors = true;
-    handler = (secret) => token(request, secret, service ?? DISCORD);
+    handler = (secret) => token(request, secret, service ?? serviceForHost(url.hostname) ?? DISCORD, context);
+  } else if (service?.upstream && endpoint === "/callback") {
+    method = "GET";
+    handler = (secret) => callback(request, secret, service, context);
   } else if (path === "/api/oauth/client") {
     method = "GET";
     handler = (secret) => clientInfo(url, secret);
   } else if (path === "/api/oauth/approve") {
-    handler = (secret) => approve(request, secret, fetchImpl);
+    handler = (secret) => approve(request, secret, context);
   } else {
     return null;
   }

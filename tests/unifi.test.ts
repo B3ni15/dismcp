@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import type { AddTool } from "../src/mcp/tools/shared";
+import type { AddTool } from "../src/mcp/service";
 import { UnifiClient, validateUnifiKey } from "../src/unifi/client";
-import { UNIFI_TOOL_REGISTRARS } from "../src/unifi/tools";
+import { UNIFI } from "../src/services";
 
 const CONSOLE = "900A6F:123456789";
 const NETWORK = `https://api.ui.com/v1/connector/consoles/${CONSOLE}/proxy/network/integration/v1`;
@@ -11,7 +11,7 @@ const add: AddTool<UnifiClient> = (tool) => {
   if (tools.has(tool.name)) throw new Error(`Duplicate tool: ${tool.name}`);
   tools.set(tool.name, tool);
 };
-for (const register of UNIFI_TOOL_REGISTRARS) register(add);
+for (const register of UNIFI.tools) register(add);
 
 async function run(name: string, args: Record<string, unknown>, response = Response.json({ data: [] })) {
   const fetchImpl = vi.fn(async (_url: string, _init: RequestInit) => response);

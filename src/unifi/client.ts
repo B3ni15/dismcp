@@ -1,6 +1,6 @@
 import { redactToken, toolError } from "../auth";
-import { isSafeApiPath, type DiscordResult, type HttpMethod } from "../discord/client";
-import type { TokenValidation } from "../http";
+import { isSafeApiPath, type HttpMethod } from "../discord/client";
+import type { TokenValidation, ToolResult } from "../mcp/service";
 
 const UNIFI_API_BASE = "https://api.ui.com";
 const TIMEOUT_MS = 30_000;
@@ -25,7 +25,7 @@ export class UnifiClient {
     method: HttpMethod,
     path: string,
     options: { query?: UnifiQuery; body?: unknown } = {},
-  ): Promise<DiscordResult> {
+  ): Promise<ToolResult> {
     if (!isSafeApiPath(path) || !path.startsWith("/v1/")) {
       return { ok: false, result: toolError(`Invalid UniFi API path: ${path}. It must start with /v1/.`) };
     }
@@ -35,7 +35,7 @@ export class UnifiClient {
       for (const item of Array.isArray(value) ? value : [value]) url.searchParams.append(name, String(item));
     }
     const hasBody = options.body !== undefined && method !== "GET";
-    const fail = (text: string): DiscordResult => ({ ok: false, result: toolError(redactToken(text, this.key)) });
+    const fail = (text: string): ToolResult => ({ ok: false, result: toolError(redactToken(text, this.key)) });
 
     let status: number;
     let retryAfter: string | null;

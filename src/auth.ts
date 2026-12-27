@@ -46,20 +46,6 @@ export function redactToken(text: string, token: string | null | undefined): str
   return output;
 }
 
-export function loginRequiredMessage(reason = "No Discord token was provided."): string {
-  return [
-    reason,
-    "",
-    "This MCP server keeps no account database; your Discord user token must be supplied with each request:",
-    "  • header  X-Discord-Token: <token>",
-    "  • header  Authorization: Bearer <token>",
-    "  • or URL  https://mcp.devbeni.lol/discord/mcp?token=<token>",
-    "",
-    "Ask the user to sign in again: re-authenticate Discord in the MCP client (Claude Code: /mcp).",
-    `Setup instructions: ${LOGIN_URL}`,
-  ].join("\n");
-}
-
 export function authErrorResult(
   status: number,
   rawBody: string,

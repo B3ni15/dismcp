@@ -3,40 +3,47 @@ import { createMcpHandler } from "agents/mcp/server";
 import { SITE_URL, extractToken } from "./auth";
 import type { Env } from "./env";
 import { jsonResponse, readJsonBody, withSecurityHeaders } from "./http";
+import { createServer } from "./mcp/service";
 import { authorizeMcp } from "./oauth/mcp-auth";
 import { handleOAuth } from "./oauth/server";
 import { QrSession } from "./qr/session";
-import { MCP_ENDPOINTS, SERVICES } from "./services";
+import { SERVICES, endpointsFor, serviceForHost, type Endpoint } from "./services";
 
 export { QrSession };
 
-const MCP_HANDLERS = new Map(
-  MCP_ENDPOINTS.map(({ path, service }) => {
-    const handler = createMcpHandler(
-      ({ requestInfo }) =>
-        requestInfo
-          ? service.createServer(
-              extractToken(requestInfo, service.header),
-              new URL(requestInfo.url).origin,
-              workerEnv as Partial<Env>,
-            )
-          : service.createServer(null, SITE_URL, {}),
-      {
-        route: path,
-        allowedOriginHostnames: ["mcp.devbeni.lol", "dismcp.devbeni.lol", "localhost", "127.0.0.1"],
-        corsOptions: {
-          origin: "*",
-          headers:
-            "Content-Type, Accept, Authorization, X-Discord-Token, X-API-Key, mcp-session-id, MCP-Protocol-Version, Mcp-Method, Mcp-Name",
-          methods: "GET, POST, DELETE, OPTIONS",
-          exposeHeaders: "mcp-session-id",
-          maxAge: 86400,
-        },
+const SITE_HOST = new URL(SITE_URL).hostname;
+const ALLOWED_ORIGINS = [
+  SITE_HOST,
+  ...SERVICES.map((service) => `${service.id}.${SITE_HOST}`),
+  "localhost",
+  "127.0.0.1",
+];
+
+function createHandler({ path, service }: Endpoint) {
+  return createMcpHandler(
+    ({ requestInfo }) =>
+      requestInfo
+        ? createServer(
+            service,
+            extractToken(requestInfo, service.header),
+            new URL(requestInfo.url).origin,
+            workerEnv as Partial<Env>,
+          )
+        : createServer(service, null),
+    {
+      route: path,
+      allowedOriginHostnames: ALLOWED_ORIGINS,
+      corsOptions: {
+        origin: "*",
+        headers:
+          "Content-Type, Accept, Authorization, X-Discord-Token, X-API-Key, mcp-session-id, MCP-Protocol-Version, Mcp-Method, Mcp-Name",
+        methods: "GET, POST, DELETE, OPTIONS",
+        exposeHeaders: "mcp-session-id",
+        maxAge: 86400,
       },
-    );
-    return [path, { service, handler }] as const;
-  }),
-);
+    },
+  );
+}
 
 const MAX_TOKEN_LENGTH = 512;
 
@@ -119,7 +126,7 @@ async function handleTokenValidate(request: Request): Promise<Response> {
   if (!parsed.ok) return parsed.response;
 
   const service = SERVICES.find((entry) => entry.id === (parsed.body.service ?? "discord"));
-  if (!service) return jsonResponse({ error: "Unknown service." }, 400);
+  if (!service?.validate) return jsonResponse({ error: "Unknown service." }, 400);
 
   const raw = typeof parsed.body.token === "string" ? parsed.body.token.trim() : "";
   if (!raw) return jsonResponse({ error: "Missing token." }, 400);
@@ -128,6 +135,17 @@ async function handleTokenValidate(request: Request): Promise<Response> {
   const result = await service.validate(raw);
   if (!result.ok) return jsonResponse({ error: result.error }, result.status);
   return jsonResponse(result.data, 200);
+}
+
+/** Where an address is served from another file, that file. */
+function assetUrl(url: URL): URL | null {
+  const { pathname: path } = url;
+  const own = serviceForHost(url.hostname);
+  if (SERVICES.some((service) => path === `/${service.id}/authorize`)) return new URL("/authorize", url);
+  if (path === "/favicon.ico") return new URL(`/icons/${own?.id ?? "mcp"}.png`, url);
+  if (own && path === "/favicon.svg") return new URL(`/icons/${own.id}.svg`, url);
+  if (own && path === "/") return new URL(`/start/${own.id}`, url);
+  return null;
 }
 
 async function route(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -139,10 +157,10 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
     return jsonResponse({ ok: true, service: "dismcp", storage: "none" });
   }
 
-  const oauthResponse = await handleOAuth(request, env.TOKEN_KEY);
+  const oauthResponse = await handleOAuth(request, env.TOKEN_KEY, undefined, env);
   if (oauthResponse) return oauthResponse;
 
-  const mcp = MCP_HANDLERS.get(path);
+  const mcp = endpointsFor(url.hostname).find((endpoint) => endpoint.path === path);
   if (mcp) {
     let mcpRequest = request;
     if (request.method !== "OPTIONS") {
@@ -152,7 +170,7 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
       headers.set(mcp.service.header, auth.token);
       mcpRequest = new Request(request, { headers });
     }
-    const response = await mcp.handler(mcpRequest, env, ctx);
+    const response = await createHandler(mcp)(mcpRequest, env, ctx);
     const headers = new Headers(response.headers);
     headers.set("Cache-Control", "no-store");
     headers.set("X-Content-Type-Options", "nosniff");
@@ -195,8 +213,7 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
   // The docs used to live here; browsers keep the #section across the redirect.
   if (path === "/docs" || path === "/docs/") return Response.redirect(`${url.origin}/`, 301);
 
-  const signIn = SERVICES.some((service) => path === `/${service.id}/authorize`);
-  const assetResponse = await env.ASSETS.fetch(signIn ? new URL("/authorize", url) : request);
+  const assetResponse = await env.ASSETS.fetch(assetUrl(url) ?? request);
   const contentType = assetResponse.headers.get("content-type") ?? "";
   return withSecurityHeaders(assetResponse, contentType.includes("text/html"));
 }

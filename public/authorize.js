@@ -39,7 +39,10 @@
   var redirectUri = params.get("redirect_uri") || "";
 
   // The address decides the service; /authorize is the original Discord page.
-  var service = window.location.pathname.indexOf("/unifi/") === 0 ? "unifi" : "discord";
+  var known = /^(discord|unifi|tiktok)$/;
+  var service = [window.location.pathname.split("/")[1], window.location.hostname.split(".")[0]].filter(function (part) {
+    return known.test(part);
+  })[0] || "discord";
 
   if (service === "unifi") {
     document.title = "Sign in with UniFi – mcp.devbeni.lol";
@@ -58,6 +61,20 @@
       "Create one at unifi.ui.com under Settings → API Keys. It is checked with UniFi and not stored here.";
     $("consent-hint").textContent =
       "Allowing lets this client use UniFi with everything this key can do, including changes to your network.";
+  }
+  if (service === "tiktok") {
+    document.title = "Sign in with TikTok – mcp.devbeni.lol";
+    $("service-icon").src = "/icons/tiktok.svg";
+    $("service-title").textContent = "Sign in with TikTok";
+    $("service-sub").textContent = "You sign in on TikTok's own page. We never see your password.";
+    $("service-name").textContent = "TikTok";
+    $("consent-account").hidden = true;
+    $("consent-terms").hidden = false;
+    $("consent-hint").textContent =
+      "It will be able to read your profile, your public videos and their numbers, and send videos to your drafts. " +
+      "It cannot post for you or read your messages.";
+    allowBtn.textContent = "Continue with TikTok";
+    $("consent-done").textContent = "Opening TikTok…";
   }
   document.body.classList.add("svc-" + service);
 
@@ -672,6 +689,10 @@
       $("redirect-host").textContent = data.redirect_host;
       $("untrusted").hidden = data.trusted;
       requestInfo.hidden = false;
+      if (service === "tiktok") {
+        consentPanel.hidden = false;
+        return;
+      }
       authPanel.hidden = false;
       showQrIdle();
       setTab(service === "unifi" ? "token" : "qr");
@@ -679,6 +700,11 @@
       showError(error instanceof Error ? error.message : problem);
     }
   }
+
+  // Coming back with the browser's Back button must not leave a used-up page.
+  window.addEventListener("pageshow", function (event) {
+    if (event.persisted) window.location.reload();
+  });
 
   void init();
 })();

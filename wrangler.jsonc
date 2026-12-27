@@ -33,8 +33,17 @@
       "pattern": "mcp.devbeni.lol",
       "custom_domain": true
     },
+    // One domain per server: Claude shows the favicon of the domain as the picture.
     {
-      "pattern": "dismcp.devbeni.lol",
+      "pattern": "discord.mcp.devbeni.lol",
+      "custom_domain": true
+    },
+    {
+      "pattern": "unifi.mcp.devbeni.lol",
+      "custom_domain": true
+    },
+    {
+      "pattern": "tiktok.mcp.devbeni.lol",
       "custom_domain": true
     }
   ],

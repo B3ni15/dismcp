@@ -1,6 +1,4 @@
-export const SERVER_VERSION = "2.0.0";
-
-export const SERVER_INSTRUCTIONS = `dismcp is a stateless proxy to the Discord REST API (v10) that acts as the authenticated Discord user whose token is supplied with the request.
+export const INSTRUCTIONS = `dismcp is a stateless proxy to the Discord REST API (v10) that acts as the authenticated Discord user whose token is supplied with the request.
 
 HOW TO USE
 - Every tool returns the raw JSON returned by Discord (pretty-printed), unmodified. A successful 204 No Content is shown as {"ok":true,"status":204}.

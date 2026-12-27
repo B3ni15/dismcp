@@ -1,4 +1,5 @@
-import { authErrorResult, redactToken, toolError, type ToolErrorResult } from "../auth";
+import { authErrorResult, redactToken, toolError } from "../auth";
+import type { TokenValidation, ToolResult } from "../mcp/service";
 
 export const DISCORD_API_BASE = "https://discord.com/api/v10";
 
@@ -14,9 +15,6 @@ export interface DiscordRequestOptions {
   body?: unknown;
 }
 
-export type DiscordResult =
-  | { ok: true; data: unknown }
-  | { ok: false; result: ToolErrorResult };
 
 /** Answers whether one more call of this kind is allowed right now. */
 export type CallLimiter = (kind: "any" | "write") => Promise<boolean>;
@@ -66,7 +64,7 @@ export function parseRetryAfterSeconds(rawBody: string, headers: Headers): numbe
   return null;
 }
 
-function limited(what: string): DiscordResult {
+function limited(what: string): ToolResult {
   return {
     ok: false,
     result: toolError(
@@ -110,7 +108,7 @@ export class DiscordClient {
     method: HttpMethod,
     path: string,
     options: DiscordRequestOptions = {},
-  ): Promise<DiscordResult> {
+  ): Promise<ToolResult> {
     if (!isSafeApiPath(path)) {
       return { ok: false, result: toolError(`Invalid Discord API path: ${path}`) };
     }
@@ -194,13 +192,24 @@ export class DiscordClient {
   }
 }
 
-export function callDiscord(
+export async function validateDiscordToken(
   token: string,
-  method: HttpMethod,
-  path: string,
-  options?: DiscordRequestOptions,
-): Promise<DiscordResult> {
-  return new DiscordClient(token).request(method, path, options);
+  fetchImpl?: typeof fetch,
+): Promise<TokenValidation> {
+  const client = new DiscordClient(token, fetchImpl ? { fetchImpl } : {});
+  const result = await client.request("GET", "/users/@me");
+  if (result.ok) return { ok: true, data: result.data };
+  const text = result.result.content[0].text;
+  if (text.startsWith("Discord rejected the request (HTTP 401)") || text.startsWith("Discord rejected the request (HTTP 403)")) {
+    return {
+      ok: false,
+      status: 401,
+      error: "Discord rejected that token. Make sure it is a valid, current Discord user token and try again.",
+    };
+  }
+  return {
+    ok: false,
+    status: 401,
+    error: redactToken(text, token),
+  };
 }
-
-export const requestWithToken = callDiscord;

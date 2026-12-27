@@ -1,12 +1,7 @@
-import { redactToken } from "./auth";
-import { DiscordClient } from "./discord/client";
-
 export const HTML_CSP = [
   "default-src 'self'",
-  // hCaptcha is loaded only when Discord asks for a CAPTCHA during QR sign-in.
   "script-src 'self' https://hcaptcha.com https://*.hcaptcha.com",
   "style-src 'self' 'unsafe-inline' https://hcaptcha.com https://*.hcaptcha.com",
-  // Discord's CDN serves the avatar in the sign-in preview.
   "img-src 'self' data: https://cdn.discordapp.com https://hcaptcha.com https://*.hcaptcha.com",
   "connect-src 'self' https://hcaptcha.com https://*.hcaptcha.com",
   "font-src 'self' https://hcaptcha.com https://*.hcaptcha.com",
@@ -73,30 +68,4 @@ export async function readJsonBody<T = Record<string, unknown>>(
   } catch {
     return { ok: false, response: jsonResponse({ error: "Invalid JSON body." }, 400) };
   }
-}
-
-export type TokenValidation =
-  | { ok: true; data: unknown }
-  | { ok: false; status: number; error: string };
-
-export async function validateDiscordToken(
-  token: string,
-  fetchImpl?: typeof fetch,
-): Promise<TokenValidation> {
-  const client = new DiscordClient(token, fetchImpl ? { fetchImpl } : {});
-  const result = await client.request("GET", "/users/@me");
-  if (result.ok) return { ok: true, data: result.data };
-  const text = result.result.content[0].text;
-  if (text.startsWith("Discord rejected the request (HTTP 401)") || text.startsWith("Discord rejected the request (HTTP 403)")) {
-    return {
-      ok: false,
-      status: 401,
-      error: "Discord rejected that token. Make sure it is a valid, current Discord user token and try again.",
-    };
-  }
-  return {
-    ok: false,
-    status: 401,
-    error: redactToken(text, token),
-  };
 }

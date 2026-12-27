@@ -1,39 +1,35 @@
-import type { McpServer } from "@modelcontextprotocol/server";
-import type { Env } from "./env";
-import { validateDiscordToken, type TokenValidation } from "./http";
-import { createDiscordMcpServer, createUnifiMcpServer } from "./mcp/server";
-import { validateUnifiKey } from "./unifi/client";
+import { DISCORD } from "./discord/service";
+import type { Service } from "./mcp/service";
+import { TIKTOK } from "./tiktok/service";
+import { UNIFI } from "./unifi/service";
 
-export interface Service {
-  id: "discord" | "unifi";
-  /** What the user signs in with, as shown in messages. */
-  credential: string;
-  /** Header that carries a raw credential for clients without OAuth. */
-  header: string;
-  validate(credential: string, fetchImpl?: typeof fetch): Promise<TokenValidation>;
-  createServer(credential: string | null, origin: string, env: Partial<Env>): McpServer;
+export { DISCORD, TIKTOK, UNIFI };
+
+export const SERVICES: Service[] = [DISCORD, UNIFI, TIKTOK];
+
+export interface Endpoint {
+  path: string;
+  /** Path of the OAuth issuer. */
+  base: string;
+  service: Service;
 }
 
-export const DISCORD: Service = {
-  id: "discord",
-  credential: "Discord token",
-  header: "X-Discord-Token",
-  validate: validateDiscordToken,
-  createServer: createDiscordMcpServer,
-};
+/**
+ * discord.mcp.example.com belongs to Discord alone. Clients such as Claude show the favicon of the
+ * domain, so each server needs its own to be recognisable.
+ */
+export function serviceForHost(hostname: string): Service | undefined {
+  const label = hostname.split(".")[0];
+  return SERVICES.find((service) => service.id === label);
+}
 
-export const UNIFI: Service = {
-  id: "unifi",
-  credential: "UniFi API key",
-  header: "X-API-Key",
-  validate: validateUnifiKey,
-  createServer: createUnifiMcpServer,
-};
-
-export const SERVICES = [DISCORD, UNIFI];
-
-/** MCP endpoints. /mcp is the original Discord address and must keep working. */
-export const MCP_ENDPOINTS: Array<{ path: string; base: string; service: Service }> = [
+/** On the shared domain /mcp is the original Discord address and must keep working. */
+const SHARED_ENDPOINTS: Endpoint[] = [
   { path: "/mcp", base: "", service: DISCORD },
   ...SERVICES.map((service) => ({ path: `/${service.id}/mcp`, base: `/${service.id}`, service })),
 ];
+
+export function endpointsFor(hostname: string): Endpoint[] {
+  const service = serviceForHost(hostname);
+  return service ? [{ path: "/mcp", base: "", service }] : SHARED_ENDPOINTS;
+}

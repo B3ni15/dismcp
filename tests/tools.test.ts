@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { DiscordClient } from "../src/discord/client";
-import { createDiscordMcpServer, TOOL_REGISTRARS } from "../src/mcp/server";
-import type { AddTool } from "../src/mcp/tools/shared";
+import type { AddTool } from "../src/discord/tools/shared";
+import { createServer } from "../src/mcp/service";
+import { DISCORD, SERVICES } from "../src/services";
 
 function collectTools() {
   const defs = new Map<string, Parameters<AddTool>[0]>();
@@ -9,7 +10,7 @@ function collectTools() {
     if (defs.has(definition.name)) throw new Error(`Duplicate tool: ${definition.name}`);
     defs.set(definition.name, definition as Parameters<AddTool>[0]);
   };
-  for (const register of TOOL_REGISTRARS) register(add);
+  for (const register of DISCORD.tools) register(add);
   return defs as Map<
     string,
     {
@@ -148,9 +149,9 @@ describe("tool catalogue", () => {
   });
 });
 
-describe("createDiscordMcpServer", () => {
+describe("createServer", () => {
   it("registers every tool on a fresh server instance", () => {
-    const server = createDiscordMcpServer("tok") as unknown as {
+    const server = createServer(DISCORD, "tok") as unknown as {
       _registeredTools: Record<string, { description?: string }>;
     };
     const names = Object.keys(server._registeredTools);
@@ -160,9 +161,18 @@ describe("createDiscordMcpServer", () => {
   });
 
   it("works without a token (tools stay registered and return login guidance)", () => {
-    const server = createDiscordMcpServer(null) as unknown as {
+    const server = createServer(DISCORD, null) as unknown as {
       _registeredTools: Record<string, { handler: (args: unknown, ctx: unknown) => Promise<any> }>;
     };
     expect(Object.keys(server._registeredTools).length).toBe(53);
+  });
+
+  it("gives every server a small inline icon, which is what Claude accepts", () => {
+    for (const service of SERVICES) {
+      expect(service.icon).toMatch(/^data:image\/png;base64,/);
+      expect(service.icon.length, service.id).toBeLessThan(13_000);
+      expect(service.instructions.length, service.id).toBeGreaterThan(100);
+      expect(() => createServer(service, "credential")).not.toThrow();
+    }
   });
 });

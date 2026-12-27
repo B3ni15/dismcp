@@ -155,6 +155,22 @@ describe("OAuth endpoints", () => {
     }
   });
 
+  it("serves one server at the root of its own domain", async () => {
+    const at = async (path: string, init?: RequestInit) =>
+      (await handleOAuth(new Request(`https://unifi.mcp.test${path}`, init), KEY, okDiscord)) as Response;
+    const resource = await (await at("/.well-known/oauth-protected-resource/mcp")).json();
+    expect(resource).toEqual({ resource: "https://unifi.mcp.test/mcp", authorization_servers: ["https://unifi.mcp.test"] });
+    expect(await (await at("/.well-known/oauth-authorization-server")).json()).toMatchObject({
+      issuer: "https://unifi.mcp.test",
+      token_endpoint: "https://unifi.mcp.test/token",
+    });
+
+    const clientId = await register();
+    const code = (await getCode(clientId, { service: "unifi", credential: "unifi-key" })).searchParams.get("code") as string;
+    const form = { grant_type: "authorization_code", client_id: clientId, code, redirect_uri: REDIRECT, code_verifier: VERIFIER };
+    expect((await at("/token", postForm(form))).status).toBe(200);
+  });
+
   it("never lets a UniFi sign-in work as a Discord one", async () => {
     const clientId = await register();
     const code = (await getCode(clientId, { service: "unifi", credential: "unifi-key" })).searchParams.get("code") as string;
