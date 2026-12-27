@@ -1,8 +1,10 @@
 export const HTML_CSP = [
   "default-src 'self'",
+  // hCaptcha is loaded only when Discord asks for a CAPTCHA during QR sign-in.
   "script-src 'self' https://hcaptcha.com https://*.hcaptcha.com",
   "style-src 'self' 'unsafe-inline' https://hcaptcha.com https://*.hcaptcha.com",
-  "img-src 'self' data: https://cdn.discordapp.com https://hcaptcha.com https://*.hcaptcha.com",
+  // The CDNs of Discord and TikTok serve the avatar in the sign-in preview.
+  "img-src 'self' data: https://cdn.discordapp.com https://*.tiktokcdn.com https://*.tiktokcdn-us.com https://*.tiktokcdn-eu.com https://hcaptcha.com https://*.hcaptcha.com",
   "connect-src 'self' https://hcaptcha.com https://*.hcaptcha.com",
   "font-src 'self' https://hcaptcha.com https://*.hcaptcha.com",
   "frame-src https://hcaptcha.com https://*.hcaptcha.com",

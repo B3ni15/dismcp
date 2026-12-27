@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AddTool } from "../src/mcp/service";
 import { authorizeMcp } from "../src/oauth/mcp-auth";
+import { unseal } from "../src/oauth/seal";
 import { handleOAuth } from "../src/oauth/server";
 import { DISCORD, TIKTOK } from "../src/services";
 import { TiktokClient } from "../src/tiktok/client";
@@ -20,7 +21,7 @@ const tokens = (n: number, expires = 7200) =>
 let answers: Response[];
 let sent: URLSearchParams[];
 const upstream = (async (_url: string, init: RequestInit) => {
-  sent.push(new URLSearchParams(init.body as string));
+  sent.push(new URLSearchParams((init.body as string | undefined) ?? ""));
   const next = answers.shift();
   if (!next) throw new Error("network down");
   return next;
@@ -129,6 +130,88 @@ describe("TikTok sign-in", () => {
     expect(cancelled.searchParams.get("state")).toBe("xyz");
     const failed = new URL((await back({ code: "c", state }, cookie)).headers.get("Location")!);
     expect(failed.searchParams.get("error")).toBe("server_error");
+  });
+
+  describe("with a QR code", () => {
+    const code = (extra = "client_ticket=tobefilled&x=1") =>
+      Response.json({ scan_qrcode_url: `aweme://authorize?client_key=app-key&${extra}`, token: "qr-token" });
+    const start = async () => {
+      const registered = await call("/tiktok/register", json({ redirect_uris: [REDIRECT] }));
+      const { client_id: clientId } = (await registered.json()) as { client_id: string };
+      const response = await call(
+        "/api/oauth/qr/start",
+        json({
+          service: "tiktok",
+          client_id: clientId,
+          redirect_uri: REDIRECT,
+          state: "xyz",
+          code_challenge: CHALLENGE,
+          code_challenge_method: "S256",
+        }),
+      );
+      return { clientId, response };
+    };
+    const status = async (id: string) =>
+      (await (await call("/api/oauth/qr/status", json({ service: "tiktok", id }))).json()) as Record<string, any>;
+    /** The ticket is only inside the QR picture and the sealed id, so read it from the seal. */
+    const ticketOf = async (id: string) => (await unseal<{ n: string }>(KEY, "qr:tiktok", id))!.n;
+
+    it("shows the account, then hands over the sign-in", async () => {
+      answers = [code()];
+      const { clientId, response } = await start();
+      const { id, qr_svg: svg } = (await response.json()) as Record<string, string>;
+      expect(svg).toContain("<svg");
+      expect(JSON.stringify(svg) + id).not.toMatch(/qr-token|app-secret/);
+      const ticket = await ticketOf(id!);
+
+      answers = [Response.json({ client_ticket: "", status: "new" })];
+      expect(await status(id!)).toEqual({ status: "pending" });
+      answers = [Response.json({ client_ticket: ticket, status: "scanned" })];
+      expect(await status(id!)).toEqual({ status: "scanned" });
+      answers = [
+        Response.json({ client_ticket: ticket, status: "confirmed", redirect_uri: `${BASE}/tiktok/callback?code=c1` }),
+        tokens(1),
+        Response.json({ data: { user: { display_name: "Beni", username: "beni", avatar_url: "https://a" } }, error: { code: "ok" } }),
+      ];
+      const ready = await status(id!);
+      expect(ready).toMatchObject({ status: "ready", account: { name: "Beni", detail: "@beni", avatar: "https://a" } });
+      expect(sent.find((body) => body.get("code") === "c1")!.get("redirect_uri")).toBe(`${BASE}/tiktok/callback`);
+
+      const target = new URL(ready.redirect_to);
+      expect(target.searchParams.get("state")).toBe("xyz");
+      const issued = await call(
+        "/tiktok/token",
+        form({
+          grant_type: "authorization_code",
+          client_id: clientId,
+          code: target.searchParams.get("code")!,
+          redirect_uri: REDIRECT,
+          code_verifier: VERIFIER,
+        }),
+      );
+      const { access_token } = (await issued.json()) as { access_token: string };
+      expect(await authorizeMcp(mcp(`Bearer ${access_token}`), KEY, TIKTOK)).toEqual({ token: "act.1" });
+    });
+
+    it("rejects an answer with another ticket", async () => {
+      answers = [code()];
+      const { id } = (await (await start()).response.json()) as { id: string };
+      const confirmed = { client_ticket: "other", status: "confirmed", code: "c1" };
+      answers = [Response.json(confirmed), tokens(1)];
+      expect((await status(id)).status).toBe("error");
+      expect(answers).toHaveLength(1);
+    });
+
+    it("handles used codes, network trouble, a missing ticket and junk", async () => {
+      answers = [code()];
+      const { id } = (await (await start()).response.json()) as { id: string };
+      expect(await status(id)).toEqual({ status: "pending" });
+      answers = [Response.json({ client_ticket: await ticketOf(id), status: "utilised" })];
+      expect(await status(id)).toEqual({ status: "expired" });
+      expect((await status("junk")).error).toBeTruthy();
+      answers = [code("x=1")];
+      expect((await start()).response.status).toBe(503);
+    });
   });
 
   it("refreshes with the rotated token and only for the same client", async () => {

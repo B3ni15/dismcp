@@ -120,7 +120,8 @@
 
           <h3 id="tiktok">TikTok sign-in</h3>
           <p>
-            For the TikTok server you sign in on TikTok's own page, so we never see your password. TikTok then gives the
+            For the TikTok server you sign in with a QR code in the TikTok app or on TikTok's own page, so we never see your
+            password. The sign-in page loads your profile picture from TikTok's servers, so TikTok sees your IP address. TikTok then gives the
             Worker an access token and a refresh token for the permissions you allowed: your profile and its numbers, your
             public videos, and sending videos to your drafts. Both are returned to your MCP client encrypted and are not
             stored by us. They are sent only to TikTok. Your profile and video data pass through memory for a single
@@ -128,7 +129,7 @@
             TikTok without keeping a copy.
           </p>
           <p>
-            While you are on TikTok's page, one strictly necessary cookie (<code>__Host-signin</code>, a random number)
+            If you use TikTok's page, one strictly necessary cookie (<code>__Host-signin</code>, a random number)
             makes sure the sign-in ends in the browser that started it. It is deleted when you come back, and expires
             after 10 minutes. You can withdraw access at any time in the TikTok app, where you manage connected apps.
           </p>
@@ -173,8 +174,8 @@
             The login page is served by Cloudflare Workers Static Assets. It sets no cookies except the one described under
             <a href="#tiktok">TikTok sign-in</a>, does not use
             <code>localStorage</code> or <code>sessionStorage</code>, and does not load analytics or pixels. To show
-            you which account you are signing in with, it loads that account's avatar from Discord's CDN
-            (<code>cdn.discordapp.com</code>), so Discord sees your IP address. If Discord requires a CAPTCHA to finish
+            you which account you are signing in with, it loads that account's avatar from the CDN of Discord or TikTok
+            (<code>cdn.discordapp.com</code> or a <code>tiktokcdn</code> domain), so that company sees your IP address. If Discord requires a CAPTCHA to finish
             QR sign-in, the page loads hCaptcha's script and widget so you can solve it; hCaptcha then receives your IP
             address, browser data and your CAPTCHA answer. Your token stays in the page's memory while the tab is open
             until you press Allow or close it.
@@ -290,7 +291,7 @@
           <p>We design the service to minimise risk by holding as little as possible:</p>
           <ul>
             <li>all traffic is served over HTTPS/TLS;</li>
-            <li>strict Content-Security-Policy on HTML pages (no third-party origins except Discord's CDN for the avatar and hCaptcha when a CAPTCHA is required), <code>X-Frame-Options: DENY</code>, <code>Referrer-Policy: no-referrer</code> and <code>X-Content-Type-Options: nosniff</code>;</li>
+            <li>strict Content-Security-Policy on HTML pages (no third-party origins except the CDNs of Discord and TikTok for the avatar and hCaptcha when a CAPTCHA is required), <code>X-Frame-Options: DENY</code>, <code>Referrer-Policy: no-referrer</code> and <code>X-Content-Type-Options: nosniff</code>;</li>
             <li><code>Cache-Control: no-store</code> on MCP and API responses, including the one-time token delivery;</li>
             <li>tokens are held in memory only, redacted from error messages and never committed to storage;</li>
             <li>QR login uses a fresh RSA-OAEP key pair per session and an unguessable random session ID, and delivers the token once;</li>

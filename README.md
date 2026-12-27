@@ -6,7 +6,7 @@ Open-source, zero-storage remote MCP servers on Cloudflare Workers, all on one d
 |---|---|---|---|---|
 | <img src="public/icons/discord.png" width="48" alt=""> | **Discord** | `https://discord.mcp.devbeni.lol/mcp` | QR code from the Discord app, or a token | 53 |
 | <img src="public/icons/unifi.png" width="48" alt=""> | **UniFi** | `https://unifi.mcp.devbeni.lol/mcp` | API key from UniFi Site Manager | 22 |
-| <img src="public/icons/tiktok.png" width="48" alt=""> | **TikTok** | `https://tiktok.mcp.devbeni.lol/mcp` | TikTok's own page, in one click | 5 |
+| <img src="public/icons/tiktok.png" width="48" alt=""> | **TikTok** | `https://tiktok.mcp.devbeni.lol/mcp` | QR code from the TikTok app, or TikTok's own page | 5 |
 
 ```bash
 claude mcp add --transport http discord https://discord.mcp.devbeni.lol/mcp
@@ -117,7 +117,7 @@ npm run typecheck  # tsc --noEmit
 
 - **No database:** no D1, KV, R2, `localStorage`, `sessionStorage` or analytics. Cloudflare Workers Logs (invocation logs) are on and record request metadata, including the URL.
 - **Token handling:** tokens are read per request, used only for that API call, never written to storage, never emitted to the console by the app, and redacted (`***`) from error messages. The `?token=` URL form does appear in request logs — prefer a header or OAuth.
-- **Headers:** strict Content-Security-Policy (no inline scripts/styles, no third-party origins except Discord's CDN for the avatar), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` on MCP/API responses, and `Permissions-Policy` disabling camera, microphone and geolocation.
+- **Headers:** strict Content-Security-Policy (no inline scripts/styles, no third-party origins except the CDNs of Discord and TikTok for the avatar), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` on MCP/API responses, and `Permissions-Policy` disabling camera, microphone and geolocation.
 - **CORS:** browser origins for `/mcp` are restricted to `mcp.devbeni.lol`, the servers' own domains, `localhost` and `127.0.0.1`; non-browser MCP clients are unaffected.
 - **Ephemeral QR session:** random unguessable session ID, one-time RSA key pair, single token delivery, no Durable Object storage writes.
 - **Hosting reality:** Cloudflare and Discord process standard network metadata as any host and API provider does, under their own policies. See the [Privacy Policy](https://mcp.devbeni.lol/privacy/) for the full explanation.

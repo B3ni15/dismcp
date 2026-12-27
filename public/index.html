@@ -97,7 +97,7 @@
               <h2>TikTok</h2>
               <p>See your profile, videos and their numbers, and send videos to your drafts.</p>
               <dl>
-                <div><dt>Sign in with</dt><dd>TikTok's own page, in one click</dd></div>
+                <div><dt>Sign in with</dt><dd>QR code from the TikTok app, or TikTok's own page</dd></div>
                 <div><dt>Address</dt><dd><code>https://tiktok.mcp.devbeni.lol/mcp</code></dd></div>
                 <div><dt>Tools</dt><dd>5</dd></div>
               </dl>
@@ -334,14 +334,15 @@
           <pre><code>claude mcp add --transport http tiktok https://tiktok.mcp.devbeni.lol/mcp</code></pre>
           <h3>Sign in</h3>
           <ol>
-            <li>Press <strong>Continue with TikTok</strong> on the sign-in page.</li>
-            <li>On TikTok's own page, sign in and check the account.</li>
-            <li>Leave every permission on, or some tools will not work.</li>
-            <li>Allow access. You are sent back to your client.</li>
+            <li>Press <strong>Show QR code</strong> on the sign-in page.</li>
+            <li>Scan it with the TikTok app on your phone, and allow access there. Leave every permission on, or some tools will not work.</li>
+            <li>Check the picture and name on the page.</li>
+            <li>Press <strong>Allow</strong>.</li>
           </ol>
           <p>
-            There is no key or token to copy, and the sign-in renews itself. You can end it at any time in the TikTok app,
-            where you manage the apps that can use your account.
+            On your phone, or without the app, open the <strong>This device</strong> tab and sign in on TikTok's own page.
+            Either way there is no key or token to copy, and the sign-in renews itself. You can end it at any time in the
+            TikTok app, where you manage the apps that can use your account.
           </p>
           <h3 id="tiktok-limits">Limits</h3>
           <ul>
@@ -424,6 +425,7 @@
                 <tr><td>POST</td><td><code>/register</code>, <code>/token</code></td><td>Client registration, code exchange and renewal</td></tr>
                 <tr><td>GET</td><td><code>/authorize</code></td><td>Sign-in page</td></tr>
                 <tr><td>GET</td><td><code>/tiktok/callback</code></td><td>TikTok sends the browser back here</td></tr>
+                <tr><td>POST</td><td><code>/api/oauth/qr/start</code>, <code>/api/oauth/qr/status</code></td><td>Start and poll a TikTok QR sign-in</td></tr>
                 <tr><td>POST</td><td><code>/api/qr/start</code></td><td>Start a Discord QR sign-in</td></tr>
                 <tr><td>GET</td><td><code>/api/qr/status?id=…</code></td><td>Poll it. Shows the account once scanned, and returns the token once</td></tr>
                 <tr><td>POST</td><td><code>/api/qr/cancel?id=…</code></td><td>Cancel it</td></tr>
@@ -469,7 +471,7 @@ npx wrangler deploy</code></pre>
             <li><strong>Operational logs are on.</strong> Cloudflare request logs record request URLs, so prefer a header or OAuth over <code>?token=</code>. Request bodies and tokens are not logged.</li>
             <li><strong>Credentials pass through.</strong> Each request's credential is used for that one call to Discord, UniFi or TikTok, and removed from error messages.</li>
             <li><strong>QR sign-ins live in memory.</strong> The token is handed to your browser once and then cleared.</li>
-            <li><strong>Avatars come from Discord.</strong> The sign-in page loads the picture from Discord's CDN. It is the only outside request the site makes.</li>
+            <li><strong>Pictures come from the platform.</strong> The sign-in page loads your profile picture from Discord or TikTok.</li>
           </ul>
           <p>The full text is in the <a href="/privacy/">Privacy Policy</a> and the <a href="/terms/">Terms of Service</a>.</p>
         </section>

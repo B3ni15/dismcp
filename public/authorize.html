@@ -82,7 +82,7 @@
 
             <div id="panel-token" role="tabpanel" aria-labelledby="tab-token" hidden>
               <label id="token-label" class="field-label" for="token-input">Discord user token</label>
-              <div class="token-field">
+              <div id="token-field" class="token-field">
                 <input id="token-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your token" aria-describedby="token-help">
                 <button id="token-toggle" class="token-toggle" type="button" aria-label="Show token">Show</button>
               </div>
@@ -99,7 +99,7 @@
         </div>
 
         <div id="consent-panel" class="login-body" hidden>
-          <div id="consent-account" class="account">
+          <div class="account">
               <div class="avatar" aria-hidden="true"><span id="user-initial">?</span><img id="user-avatar" alt="" hidden></div>
               <div class="account-text">
                 <p class="account-label">Signed in as</p>
@@ -112,9 +112,6 @@
             <button id="deny" class="btn btn-secondary" type="button">Cancel</button>
             <button id="allow" class="btn btn-primary" type="button">Allow</button>
           </div>
-          <p id="consent-terms" class="hint" hidden>
-            By continuing you accept our <a href="/terms/">Terms</a> and <a href="/privacy/">Privacy Policy</a>.
-          </p>
           <p id="consent-done" class="hint" role="status" hidden>Allowed. You can close this page and return to your client.</p>
         </div>
 

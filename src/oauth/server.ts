@@ -5,6 +5,7 @@
 import { jsonResponse, readJsonBody } from "../http";
 import type { Service } from "../mcp/service";
 import { DISCORD, SERVICES, endpointsFor, serviceForHost } from "../services";
+import { renderSVG } from "uqr";
 import type { Env } from "../env";
 import { describeRedirect, isAllowedRedirectUri, matchesRedirectUri } from "./redirect";
 import { seal, servicePurpose, toBase64Url, unseal } from "./seal";
@@ -19,6 +20,8 @@ const STATE_TTL_MS = 10 * 60_000;
 const EXPIRY_MARGIN_MS = 60_000;
 
 const CODE_TTL_MS = 60_000;
+/** After a QR sign-in the user first looks at the account, then presses Allow. */
+const QR_CODE_TTL_MS = 5 * 60_000;
 const MAX_REDIRECT_URIS = 5;
 const MAX_URI_LENGTH = 512;
 const MAX_NAME_LENGTH = 100;
@@ -48,9 +51,11 @@ interface PendingSignIn {
   r: string;
   h: string;
   s: string | null;
-  /** Must match the cookie, so only the browser that pressed the button can finish. */
+  /** Must match the cookie, so only the browser that pressed the button can finish. For a QR code, its ticket. */
   n: string;
   e: number;
+  /** The platform's token of a QR code. */
+  q?: string;
 }
 
 interface Context {
@@ -154,7 +159,14 @@ function accessExpiry(tokens: UpstreamTokens): number {
   return Date.now() + tokens.expiresIn * 1000 - EXPIRY_MARGIN_MS;
 }
 
-async function approve(request: Request, key: string, { env, fetchImpl }: Context): Promise<Response> {
+interface SignInRequest {
+  service: Service;
+  pending: PendingSignIn;
+  credential: unknown;
+}
+
+/** Checks what the sign-in page sends before anything is started. */
+async function readSignIn(request: Request, key: string): Promise<SignInRequest | Response> {
   const parsed = await readJsonBody<Record<string, unknown>>(request);
   if (!parsed.ok) return parsed.response;
   const body = parsed.body ?? {};
@@ -171,26 +183,92 @@ async function approve(request: Request, key: string, { env, fetchImpl }: Contex
   }
   const service = SERVICES.find((entry) => entry.id === body.service);
   if (!service) return oauthError("invalid_request", "Unknown service.");
-  if (service.upstream) {
-    const nonce = toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
-    const pending: PendingSignIn = {
+  return {
+    service,
+    credential: body.credential,
+    pending: {
       c: client_id as string,
       r: redirect_uri as string,
       h: code_challenge,
       s: typeof state === "string" ? state : null,
-      n: nonce,
+      n: toBase64Url(crypto.getRandomValues(new Uint8Array(32))),
       e: Date.now() + STATE_TTL_MS,
-    };
+    },
+  };
+}
+
+/** The code that hands a finished platform sign-in to the MCP client. */
+function upstreamCode(pending: PendingSignIn, tokens: UpstreamTokens, ttl: number): Code {
+  return {
+    t: tokens.access,
+    c: pending.c,
+    r: pending.r,
+    h: pending.h,
+    e: Date.now() + ttl,
+    f: tokens.refresh,
+    x: accessExpiry(tokens),
+  };
+}
+
+async function startQr(request: Request, key: string, { env, fetchImpl }: Context): Promise<Response> {
+  const signIn = await readSignIn(request, key);
+  if (signIn instanceof Response) return signIn;
+  const { service, pending } = signIn;
+  if (!service.upstream?.qr) return oauthError("invalid_request", "Unknown service.");
+
+  const code = await service.upstream.qr.start(env, pending.n, fetchImpl);
+  if (!code) return jsonResponse({ error: `${service.title} did not give a QR code. The sign-in may not be set up yet.` }, 503);
+  return jsonResponse({
+    id: await seal(key, servicePurpose("qr", service.id), { ...pending, q: code.token }),
+    status: "pending",
+    qr_svg: renderSVG(code.content, { ecc: "L", border: 2, pixelSize: 8, whiteColor: "#ffffff", blackColor: "#0b0d17" }),
+  });
+}
+
+async function checkQr(request: Request, key: string, { env, fetchImpl }: Context): Promise<Response> {
+  const parsed = await readJsonBody<{ service?: unknown; id?: unknown }>(request);
+  if (!parsed.ok) return parsed.response;
+  const service = SERVICES.find((entry) => entry.id === parsed.body?.service);
+  const qr = service?.upstream?.qr;
+  if (!service?.upstream || !qr) return oauthError("invalid_request", "Unknown service.");
+  const id = typeof parsed.body.id === "string" ? parsed.body.id : "";
+  const pending = await unseal<PendingSignIn>(key, servicePurpose("qr", service.id), id);
+  if (!pending?.q) return jsonResponse({ error: "Invalid sign-in." }, 400);
+  if (pending.e < Date.now()) return jsonResponse({ status: "expired" });
+
+  const check = await qr.check(env, pending.q, fetchImpl);
+  if (!check || check.status === "pending") return jsonResponse({ status: "pending" });
+  if (check.status === "expired") return jsonResponse({ status: "expired" });
+  if (check.ticket !== pending.n) return jsonResponse({ status: "error", error: "The answer could not be verified. Get a new QR code." });
+  if (check.status === "scanned") return jsonResponse({ status: "scanned" });
+
+  const redirectUri = check.redirectUri ?? callbackUrl(request, service);
+  const result = await service.upstream.exchange(env, check.code!, redirectUri, fetchImpl);
+  if (!result.ok) {
+    return jsonResponse({ status: "error", error: `${service.title} did not finish the sign-in. Get a new QR code.` });
+  }
+  return jsonResponse({
+    status: "ready",
+    account: await qr.account(result.tokens.access, fetchImpl),
+    redirect_to: await clientRedirect(key, service, upstreamCode(pending, result.tokens, QR_CODE_TTL_MS), pending.s),
+  });
+}
+
+async function approve(request: Request, key: string, { env, fetchImpl }: Context): Promise<Response> {
+  const signIn = await readSignIn(request, key);
+  if (signIn instanceof Response) return signIn;
+  const { service, pending, credential } = signIn;
+  if (service.upstream) {
     const sealed = await seal(key, servicePurpose("state", service.id), pending);
     const target = service.upstream.authorizeUrl(env, callbackUrl(request, service), sealed);
     if (!target) return oauthError("server_error", "This sign-in is not set up on the server yet.", 503);
     const response = jsonResponse({ redirect_to: target });
-    response.headers.set("Set-Cookie", stateCookie(nonce, STATE_TTL_MS / 1000));
+    response.headers.set("Set-Cookie", stateCookie(pending.n, STATE_TTL_MS / 1000));
     return response;
   }
   if (!service.validate) return oauthError("invalid_request", "Unknown service.");
 
-  const token = typeof body.credential === "string" ? body.credential.trim() : "";
+  const token = typeof credential === "string" ? credential.trim() : "";
   if (!token || token.length > MAX_TOKEN_LENGTH) return oauthError("invalid_request", `Missing ${service.credential}.`);
 
   const valid = await service.validate(token, fetchImpl);
@@ -198,12 +276,12 @@ async function approve(request: Request, key: string, { env, fetchImpl }: Contex
 
   const code: Code = {
     t: token,
-    c: client_id as string,
-    r: redirect_uri as string,
-    h: code_challenge,
+    c: pending.c,
+    r: pending.r,
+    h: pending.h,
     e: Date.now() + CODE_TTL_MS,
   };
-  return jsonResponse({ redirect_to: await clientRedirect(key, service, code, state) });
+  return jsonResponse({ redirect_to: await clientRedirect(key, service, code, pending.s) });
 }
 
 function callbackUrl(request: Request, service: Service): string {
@@ -232,21 +310,12 @@ async function callback(request: Request, key: string, service: Service, { env, 
     return redirect(target.href);
   };
 
-  const upstreamCode = query.get("code");
-  if (!upstreamCode) return fail("access_denied", "The sign-in was cancelled.");
-  const result = await service.upstream!.exchange(env, upstreamCode, callbackUrl(request, service), fetchImpl);
+  const platformCode = query.get("code");
+  if (!platformCode) return fail("access_denied", "The sign-in was cancelled.");
+  const result = await service.upstream!.exchange(env, platformCode, callbackUrl(request, service), fetchImpl);
   if (!result.ok) return fail("server_error", "The platform did not finish the sign-in. Try again.");
 
-  const code: Code = {
-    t: result.tokens.access,
-    c: pending.c,
-    r: pending.r,
-    h: pending.h,
-    e: Date.now() + CODE_TTL_MS,
-    f: result.tokens.refresh,
-    x: accessExpiry(result.tokens),
-  };
-  return redirect(await clientRedirect(key, service, code, pending.s));
+  return redirect(await clientRedirect(key, service, upstreamCode(pending, result.tokens, CODE_TTL_MS), pending.s));
 }
 
 async function issueTokens(
@@ -352,6 +421,10 @@ export async function handleOAuth(
     handler = (secret) => clientInfo(url, secret);
   } else if (path === "/api/oauth/approve") {
     handler = (secret) => approve(request, secret, context);
+  } else if (path === "/api/oauth/qr/start") {
+    handler = (secret) => startQr(request, secret, context);
+  } else if (path === "/api/oauth/qr/status") {
+    handler = (secret) => checkQr(request, secret, context);
   } else {
     return null;
   }

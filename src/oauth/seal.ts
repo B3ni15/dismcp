@@ -3,7 +3,7 @@
  * additional data so a blob of one kind can never be used as another.
  */
 export type ServiceId = "discord" | "unifi" | "tiktok";
-type ServiceKind = "code" | "access" | "refresh" | "state";
+type ServiceKind = "code" | "access" | "refresh" | "state" | "qr";
 export type Purpose = "client" | ServiceKind | `${ServiceKind}:${ServiceId}`;
 
 /** Binds sealed values to one service. Discord keeps the original names so issued tokens stay valid. */

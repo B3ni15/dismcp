@@ -66,15 +66,20 @@
     document.title = "Sign in with TikTok – mcp.devbeni.lol";
     $("service-icon").src = "/icons/tiktok.svg";
     $("service-title").textContent = "Sign in with TikTok";
-    $("service-sub").textContent = "You sign in on TikTok's own page. We never see your password.";
+    $("service-sub").textContent = "Scan a QR code with the TikTok app on your phone.";
     $("service-name").textContent = "TikTok";
-    $("consent-account").hidden = true;
-    $("consent-terms").hidden = false;
+    $("service-risk").hidden = true;
+    qrImage.alt = "TikTok sign-in QR code";
+    $("qr-hint").textContent = "Scan it with the TikTok app, then allow access on your phone. Leave every permission on.";
+    tabToken.textContent = "This device";
+    $("token-label").hidden = true;
+    $("token-field").hidden = true;
+    $("token-help").textContent =
+      "Sign in on TikTok's own page in this browser. Choose this if you are on your phone. We never see your password.";
+    tokenSubmit.textContent = "Continue with TikTok";
     $("consent-hint").textContent =
-      "It will be able to read your profile, your public videos and their numbers, and send videos to your drafts. " +
+      "Allowing lets this client read your profile, your public videos and their numbers, and send videos to your drafts. " +
       "It cannot post for you or read your messages.";
-    allowBtn.textContent = "Continue with TikTok";
-    $("consent-done").textContent = "Opening TikTok…";
   }
   document.body.classList.add("svc-" + service);
 
@@ -83,6 +88,9 @@
   var qrId = null;
   var pollGen = 0;
   var pollTimer = null;
+  // TikTok hands over a finished sign-in instead of a token.
+  var readyRedirect = null;
+  var title = { discord: "Discord", unifi: "UniFi", tiktok: "TikTok" }[service];
   var hcaptchaPromise = null;
   var captchaWidgetId = null;
   var captchaSignature = null;
@@ -159,8 +167,39 @@
     qrId = null;
     showQrIdle();
     if (id) {
-      fetch("/api/qr/cancel?id=" + encodeURIComponent(id), { method: "POST" }).catch(function () {});
+      requestQrCancel(id).catch(function () {});
     }
+  }
+
+  function signInRequest() {
+    return {
+      service: service,
+      client_id: params.get("client_id"),
+      redirect_uri: redirectUri,
+      state: params.get("state"),
+      code_challenge: params.get("code_challenge"),
+      code_challenge_method: params.get("code_challenge_method"),
+    };
+  }
+
+  function postJson(path, body) {
+    return fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  }
+
+  /* Discord codes live in a session on our server; a TikTok code is carried by this page. */
+  function requestQrStart() {
+    return service === "tiktok" ? postJson("/api/oauth/qr/start", signInRequest()) : fetch("/api/qr/start", { method: "POST" });
+  }
+
+  function requestQrStatus(id) {
+    return service === "tiktok"
+      ? postJson("/api/oauth/qr/status", { service: service, id: id })
+      : fetch("/api/qr/status?id=" + encodeURIComponent(id), { cache: "no-store" });
+  }
+
+  function requestQrCancel(id) {
+    if (service === "tiktok") return Promise.resolve();
+    return fetch("/api/qr/cancel?id=" + encodeURIComponent(id), { method: "POST" });
   }
 
   function setTab(tab) {
@@ -419,6 +458,12 @@
       clearCaptchaWidget();
       qrRestartBtn.hidden = true;
       qrCancelBtn.hidden = false;
+      if (data.redirect_to) {
+        readyRedirect = data.redirect_to;
+        showAccount("user", data.account.name, data.account.detail, data.account.avatar);
+        showConsent();
+        return;
+      }
       if (typeof data.token !== "string" || !data.token) {
         showQrFailure("Discord login finished without a token. Generate a new QR code.");
         return;
@@ -444,13 +489,15 @@
         setQrStatus(
           waitSeconds
             ? "Discord asked us to wait " + waitSeconds + " s. Keep this page open."
-            : "Is this you? Confirm on your phone.",
+            : service === "tiktok"
+              ? "Scanned. Allow access on your phone."
+              : "Is this you? Confirm on your phone.",
           null,
         );
       } else if (status === "pending") {
         setQrStatus("Waiting for you to scan the QR code…", null);
       } else {
-        setQrStatus("Connecting to Discord…", null);
+        setQrStatus("Connecting to " + title + "…", null);
       }
       schedulePoll(gen);
       return;
@@ -465,7 +512,7 @@
         ? "QR code expired. Generate a new one."
         : status === "cancelled"
           ? "Login was cancelled. Generate a new QR code."
-          : "Discord login failed. Generate a new QR code.";
+          : title + " login failed. Generate a new QR code.";
     if (data.user && $("qr-preview").hidden) showPreview(data.user);
     showQrFailure(typeof data.error === "string" && data.error ? data.error : fallback);
   }
@@ -474,7 +521,7 @@
     if (gen !== pollGen || !qrId) return;
     var id = qrId;
     try {
-      var res = await fetch("/api/qr/status?id=" + encodeURIComponent(id), { cache: "no-store" });
+      var res = await requestQrStatus(id);
       var data = null;
       try {
         data = await res.json();
@@ -503,9 +550,9 @@
     setTab("qr");
     qrId = null;
     qrStartBtn.disabled = true;
-    qrStartBtn.textContent = "Connecting to Discord…";
+    qrStartBtn.textContent = "Connecting to " + title + "…";
     try {
-      var res = await fetch("/api/qr/start", { method: "POST" });
+      var res = await requestQrStart();
       var data = null;
       try {
         data = await res.json();
@@ -513,14 +560,14 @@
         data = null;
       }
       if (!res.ok || !data || typeof data.id !== "string") {
-        throw new Error((data && data.error) || "Could not start the QR login. Try again.");
+        throw new Error((data && (data.error_description || data.error)) || "Could not start the QR login. Try again.");
       }
       qrId = data.id;
       clearCaptchaWidget();
       showQrActive();
       showPreview(null);
       if (qrImage.getAttribute("src")) qrImage.removeAttribute("src");
-      setQrStatus("Connecting to Discord…", null);
+      setQrStatus("Connecting to " + title + "…", null);
       var gen = pollGen;
       handleQrSnapshot(data, gen);
     } catch (error) {
@@ -539,7 +586,7 @@
     qrId = null;
     if (id) {
       try {
-        await fetch("/api/qr/cancel?id=" + encodeURIComponent(id), { method: "POST" });
+        await requestQrCancel(id);
       } catch (_error) {
         // The session will expire on its own.
       }
@@ -612,7 +659,7 @@
   }
 
   tokenSubmit.addEventListener("click", function () {
-    void submitToken();
+    void (service === "tiktok" ? allow() : submitToken());
   });
 
   /* ---------- Consent ---------- */
@@ -621,6 +668,10 @@
     currentToken = token;
     if (service === "unifi") showUnifiKey("user", user);
     else showDiscordAccount("user", user);
+    showConsent();
+  }
+
+  function showConsent() {
     clearError();
     authPanel.hidden = true;
     consentPanel.hidden = false;
@@ -636,20 +687,17 @@
   async function allow() {
     clearError();
     allowBtn.disabled = true;
+    tokenSubmit.disabled = true;
     try {
-      var res = await fetch("/api/oauth/approve", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          client_id: params.get("client_id"),
-          redirect_uri: redirectUri,
-          state: params.get("state"),
-          code_challenge: params.get("code_challenge"),
-          code_challenge_method: params.get("code_challenge_method"),
-          service: service,
-          credential: currentToken,
-        }),
-      });
+      if (readyRedirect) {
+        $("consent-actions").hidden = true;
+        $("consent-done").hidden = false;
+        window.location.assign(readyRedirect);
+        return;
+      }
+      var body = signInRequest();
+      body.credential = currentToken;
+      var res = await postJson("/api/oauth/approve", body);
       var data = await res.json().catch(function () {
         return null;
       });
@@ -662,6 +710,7 @@
       window.location.assign(data.redirect_to);
     } catch (error) {
       allowBtn.disabled = false;
+      tokenSubmit.disabled = false;
       showError(error instanceof Error ? error.message : "Could not finish signing in.");
     }
   }
@@ -689,10 +738,6 @@
       $("redirect-host").textContent = data.redirect_host;
       $("untrusted").hidden = data.trusted;
       requestInfo.hidden = false;
-      if (service === "tiktok") {
-        consentPanel.hidden = false;
-        return;
-      }
       authPanel.hidden = false;
       showQrIdle();
       setTab(service === "unifi" ? "token" : "qr");
