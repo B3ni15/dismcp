@@ -1,4 +1,4 @@
-/* dismcp — OAuth sign-in page. The Discord token lives only in this tab's memory
+/* mcp.devbeni.lol — OAuth sign-in page. The credential lives only in this tab's memory
  * and is sent once, to issue the authorization code after the user presses Allow.
  */
 (function () {
@@ -35,6 +35,29 @@
   var params = new URLSearchParams(window.location.search);
   var redirectUri = params.get("redirect_uri") || "";
 
+  // The address decides the service; /authorize is the original Discord page.
+  var service = window.location.pathname.indexOf("/unifi/") === 0 ? "unifi" : "discord";
+
+  if (service === "unifi") {
+    document.title = "Sign in with UniFi – mcp.devbeni.lol";
+    $("service-icon").src = "/icons/unifi.svg";
+    $("service-title").textContent = "Sign in with UniFi";
+    $("service-sub").textContent = "Paste an API key from UniFi Site Manager.";
+    $("service-name").textContent = "UniFi";
+    $("service-risk").hidden = true;
+    $("auth-tabs").hidden = true;
+    panelToken.removeAttribute("role");
+    panelToken.removeAttribute("aria-labelledby");
+    $("token-label").textContent = "UniFi API key";
+    tokenInput.placeholder = "Paste your API key";
+    tokenToggle.setAttribute("aria-label", "Show API key");
+    $("token-help").textContent =
+      "Create one at unifi.ui.com under Settings → API Keys. It is checked with UniFi and not stored here.";
+    $("consent-hint").textContent =
+      "Allowing lets this client use UniFi with everything this key can do, including changes to your network.";
+  }
+  document.body.classList.add("svc-" + service);
+
   // In-memory state only.
   var currentToken = null;
   var qrId = null;
@@ -52,6 +75,44 @@
       return username;
     }
     return "Discord user";
+  }
+
+  function showAccount(prefix, name, detail, avatarUrl) {
+    var image = $(prefix + "-avatar");
+    $(prefix + "-initial").textContent = name.charAt(0).toUpperCase();
+    $(prefix + "-name").textContent = name;
+    $(prefix + "-detail").textContent = detail;
+    image.hidden = !avatarUrl;
+    image.onerror = function () {
+      image.hidden = true;
+    };
+    if (avatarUrl) image.src = avatarUrl;
+    else image.removeAttribute("src");
+  }
+
+  function showDiscordAccount(prefix, user) {
+    var id = String((user && user.id) || "");
+    var avatar = String((user && user.avatar) || "");
+    var known = /^\d+$/.test(id) && /^(a_)?[0-9a-f]{32}$/.test(avatar);
+    showAccount(
+      prefix,
+      displayName(user),
+      id ? "ID " + id : "",
+      known ? "https://cdn.discordapp.com/avatars/" + id + "/" + avatar + ".png?size=128" : null,
+    );
+  }
+
+  function showUnifiKey(prefix, whoami) {
+    var data = (whoami && whoami.data) || {};
+    var grants = data.grants || {};
+    var hosts = grants.hosts || {};
+    var parts = [];
+    if (hosts.wildcard) parts.push("All consoles");
+    else if (hosts.count) parts.push(hosts.count + (hosts.count === 1 ? " console" : " consoles"));
+    if (Array.isArray(grants.appScope) && grants.appScope.length) parts.push(grants.appScope.join(", "));
+    if (data.key && data.key.id) parts.push("Key ID " + data.key.id);
+    var organization = data.key && data.key.type === "ORG";
+    showAccount(prefix, organization ? "UniFi organization key" : "UniFi API key", parts.join(" · "), null);
   }
 
   /* ---------- Errors & tabs ---------- */
@@ -115,8 +176,17 @@
     qrActive.hidden = true;
     qrIdle.hidden = false;
     qrImage.removeAttribute("src");
+    showPreview(null);
     qrRestartBtn.hidden = true;
     qrCancelBtn.hidden = false;
+  }
+
+  /** Once scanned, the account takes the place of the code. */
+  function showPreview(user) {
+    $("qr-frame").hidden = !!user;
+    $("qr-hint").hidden = !!user;
+    $("qr-preview").hidden = !user;
+    if (user) showDiscordAccount("preview", user);
   }
 
   function showQrActive() {
@@ -132,6 +202,8 @@
 
   function showQrFailure(message) {
     setQrStatus(message, "error");
+    $("qr-frame").hidden = true;
+    $("qr-hint").hidden = true;
     qrRestartBtn.hidden = false;
     qrCancelBtn.hidden = true;
   }
@@ -181,7 +253,8 @@
       qrRestartBtn.hidden = true;
       qrCancelBtn.hidden = false;
       if (status === "scanned") {
-        setQrStatus("Scanned. Confirm the sign-in on your phone…", null);
+        if (data.user && $("qr-preview").hidden) showPreview(data.user);
+        setQrStatus("Is this you? Confirm on your phone.", null);
       } else if (status === "pending") {
         setQrStatus("Waiting for you to scan the QR code…", null);
       } else {
@@ -200,6 +273,7 @@
         : status === "cancelled"
           ? "Login was cancelled. Generate a new QR code."
           : "Discord login failed. Generate a new QR code.";
+    if (data.user && $("qr-preview").hidden) showPreview(data.user);
     showQrFailure(typeof data.error === "string" && data.error ? data.error : fallback);
   }
 
@@ -250,6 +324,7 @@
       }
       qrId = data.id;
       showQrActive();
+      showPreview(null);
       if (qrImage.getAttribute("src")) qrImage.removeAttribute("src");
       setQrStatus("Connecting to Discord…", null);
       var gen = pollGen;
@@ -296,7 +371,7 @@
     var show = tokenInput.type === "password";
     tokenInput.type = show ? "text" : "password";
     tokenToggle.textContent = show ? "Hide" : "Show";
-    tokenToggle.setAttribute("aria-label", show ? "Hide token" : "Show token");
+    tokenToggle.setAttribute("aria-label", (show ? "Hide " : "Show ") + (service === "unifi" ? "API key" : "token"));
   });
 
   tokenInput.addEventListener("keydown", function (event) {
@@ -310,17 +385,17 @@
     clearError();
     var token = tokenInput.value.trim();
     if (!token) {
-      showError("Paste your Discord token first.");
+      showError("Paste it here first.");
       tokenInput.focus();
       return;
     }
     tokenSubmit.disabled = true;
-    tokenSubmit.textContent = "Checking with Discord…";
+    tokenSubmit.textContent = "Checking…";
     try {
       var res = await fetch("/api/token/validate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: token }),
+        body: JSON.stringify({ service: service, token: token }),
       });
       var data = null;
       try {
@@ -329,16 +404,16 @@
         data = null;
       }
       if (!res.ok || !data) {
-        throw new Error((data && data.error) || "Discord rejected that token.");
+        throw new Error((data && data.error) || "That did not work. Check it and try again.");
       }
       if (qrId !== null) cancelQrSilently();
       tokenInput.value = "";
       setToken(token, data);
     } catch (error) {
-      showError(error instanceof Error ? error.message : "Discord rejected that token.");
+      showError(error instanceof Error ? error.message : "That did not work. Check it and try again.");
     } finally {
       tokenSubmit.disabled = false;
-      tokenSubmit.textContent = "Continue with token";
+      tokenSubmit.textContent = "Continue";
     }
   }
 
@@ -350,10 +425,8 @@
 
   function setToken(token, user) {
     currentToken = token;
-    var name = displayName(user);
-    $("user-avatar").textContent = (name.charAt(0) || "D").toUpperCase();
-    $("user-name").textContent = name;
-    $("user-id").textContent = user && user.id ? "ID " + user.id : "";
+    if (service === "unifi") showUnifiKey("user", user);
+    else showDiscordAccount("user", user);
     clearError();
     authPanel.hidden = true;
     consentPanel.hidden = false;
@@ -379,7 +452,8 @@
           state: params.get("state"),
           code_challenge: params.get("code_challenge"),
           code_challenge_method: params.get("code_challenge_method"),
-          discord_token: currentToken,
+          service: service,
+          credential: currentToken,
         }),
       });
       var data = await res.json().catch(function () {
@@ -423,7 +497,7 @@
       requestInfo.hidden = false;
       authPanel.hidden = false;
       showQrIdle();
-      setTab("qr");
+      setTab(service === "unifi" ? "token" : "qr");
     } catch (error) {
       showError(error instanceof Error ? error.message : problem);
     }

@@ -1,14 +1,16 @@
 import { extractToken } from "../auth";
 import { jsonResponse } from "../http";
-import { unseal } from "./seal";
+import { DISCORD, type Service } from "../services";
+import { servicePurpose, unseal } from "./seal";
 import { ACCESS_TOKEN_PREFIX } from "./server";
 
-function unauthorized(request: Request, invalid: boolean): Response {
-  const metadata = `${new URL(request.url).origin}/.well-known/oauth-protected-resource/mcp`;
+function unauthorized(request: Request, service: Service, invalid: boolean): Response {
+  const { origin, pathname } = new URL(request.url);
+  const metadata = `${origin}/.well-known/oauth-protected-resource${pathname}`;
   const response = jsonResponse(
     {
       error: invalid ? "invalid_token" : "unauthorized",
-      error_description: "Sign in to dismcp through your MCP client, or send a Discord token.",
+      error_description: `Sign in through your MCP client, or send a ${service.credential}.`,
     },
     401,
   );
@@ -21,17 +23,18 @@ function unauthorized(request: Request, invalid: boolean): Response {
   return response;
 }
 
-/** Resolves the Discord token of an MCP request, or the 401 that starts OAuth. */
+/** Resolves the service credential of an MCP request, or the 401 that starts OAuth. */
 export async function authorizeMcp(
   request: Request,
   key: string | undefined,
+  service: Service = DISCORD,
 ): Promise<{ token: string } | { response: Response }> {
-  const token = extractToken(request);
-  if (!token) return { response: unauthorized(request, false) };
+  const token = extractToken(request, service.header);
+  if (!token) return { response: unauthorized(request, service, false) };
   if (!token.startsWith(ACCESS_TOKEN_PREFIX)) return { token };
 
   const access = key
-    ? await unseal<{ t: string }>(key, "access", token.slice(ACCESS_TOKEN_PREFIX.length))
+    ? await unseal<{ t: string }>(key, servicePurpose("access", service.id), token.slice(ACCESS_TOKEN_PREFIX.length))
     : null;
-  return access ? { token: access.t } : { response: unauthorized(request, true) };
+  return access ? { token: access.t } : { response: unauthorized(request, service, true) };
 }

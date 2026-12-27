@@ -1,4 +1,4 @@
-/* dismcp docs — copy buttons and sidebar scrollspy. No storage, no tracking. */
+/* mcp.devbeni.lol docs — copy buttons and sidebar scrollspy. No storage, no tracking. */
 (function () {
   "use strict";
 

@@ -12,7 +12,7 @@ function req(url: string, headers: Record<string, string> = {}) {
 }
 
 describe("extractToken", () => {
-  const base = "https://dismcp.devbeni.lol/mcp";
+  const base = "https://mcp.devbeni.lol/mcp";
 
   it("prefers X-Discord-Token over everything else", () => {
     const request = req(`${base}?token=from-query`, {

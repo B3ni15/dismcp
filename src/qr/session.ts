@@ -21,6 +21,7 @@ import {
   buildInitPayload,
   buildNonceProofPayload,
   buildQrUrl,
+  parseExchangeResponse,
   parseGatewayMessage,
   type GatewayMessage,
   type QrStatus,
@@ -34,11 +35,13 @@ interface QrState {
   user?: DiscordUserPayload;
   token?: string;
   error?: string;
+  errorCode?: "captcha_required";
   expiresAt?: number;
 }
 
 const MAX_QR_WAIT_MS = 20_000;
 const MAX_SESSION_MS = 5 * 60_000;
+const EXCHANGE_TIMEOUT_MS = 15_000;
 
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
@@ -69,6 +72,7 @@ export class QrSession extends DurableObject<Env> {
   private expiryTimer: ReturnType<typeof setTimeout> | null = null;
   private qrReady: (() => void) | null = null;
   private delivered = false;
+  private exchanging = false;
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
@@ -85,6 +89,7 @@ export class QrSession extends DurableObject<Env> {
       qr_svg: this.state.qrSvg,
       user: this.state.user,
       error: this.state.error,
+      error_code: this.state.errorCode,
       expires_at: this.state.expiresAt,
     };
   }
@@ -144,9 +149,15 @@ export class QrSession extends DurableObject<Env> {
     }
   }
 
-  private fail(message: string): void {
-    this.state = { status: "error", error: message, expiresAt: this.state.expiresAt };
-    this.state.token = undefined;
+  private fail(message: string, errorCode?: QrState["errorCode"]): void {
+    if (this.isTerminal()) return;
+    this.state = {
+      status: "error",
+      error: message,
+      errorCode,
+      user: this.state.user,
+      expiresAt: this.state.expiresAt,
+    };
     this.cleanup();
     this.notifyReady();
   }
@@ -162,6 +173,7 @@ export class QrSession extends DurableObject<Env> {
   private reset(): void {
     this.cleanup();
     this.delivered = false;
+    this.exchanging = false;
     this.keys = null;
     this.state = { status: "starting" };
   }
@@ -199,7 +211,7 @@ export class QrSession extends DurableObject<Env> {
         this.handleClose(event.code, event.reason);
       });
       ws.addEventListener("error", () => {
-        if (!this.isTerminal()) {
+        if (!this.exchanging) {
           this.fail("Discord remote-auth gateway WebSocket error.");
         }
       });
@@ -318,7 +330,11 @@ export class QrSession extends DurableObject<Env> {
   }
 
   private async exchangeTicket(ticket: string): Promise<void> {
-    if (!this.keys) throw new Error("Encryption keys are not available.");
+    const keys = this.keys;
+    if (!keys) throw new Error("Encryption keys are not available.");
+    // Discord may close the socket once it has sent the ticket; only the exchange counts from here.
+    this.exchanging = true;
+    this.clearTimers();
     const response = await fetch(REMOTE_AUTH_LOGIN_URL, {
       method: "POST",
       headers: {
@@ -331,23 +347,27 @@ export class QrSession extends DurableObject<Env> {
         "X-Discord-Locale": "en-US",
       },
       body: JSON.stringify({ ticket }),
+      signal: AbortSignal.timeout(EXCHANGE_TIMEOUT_MS),
     });
 
     const bodyText = await response.text();
-    let encryptedToken: string | null = null;
-    try {
-      const parsed = JSON.parse(bodyText) as { encrypted_token?: unknown };
-      encryptedToken = asNonEmptyString(parsed.encrypted_token);
-    } catch {
-      encryptedToken = null;
-    }
+    const { encryptedToken, captcha, detail } = parseExchangeResponse(bodyText);
 
+    if (captcha) {
+      this.fail(
+        "Discord asked for a CAPTCHA before finishing this sign-in, and this page cannot show it. " +
+          "Try a new QR code in a few minutes, or use the Token tab.",
+        "captcha_required",
+      );
+      return;
+    }
     if (!response.ok || !encryptedToken) {
-      this.fail(`Could not exchange the Discord login ticket (HTTP ${response.status}).`);
+      this.fail(`Discord refused the sign-in (HTTP ${response.status}${detail ? `: ${detail}` : ""}).`);
       return;
     }
 
-    const token = await decryptPayloadToText(this.keys.privateKey, encryptedToken);
+    const token = await decryptPayloadToText(keys.privateKey, encryptedToken);
+    if (this.isTerminal()) return;
     this.clearTimers();
     this.closeSocket();
     this.keys = null;
@@ -361,7 +381,7 @@ export class QrSession extends DurableObject<Env> {
 
   private handleClose(code: number, reason: string): void {
     this.ws = null;
-    if (this.isTerminal()) return;
+    if (this.isTerminal() || this.exchanging) return;
     this.clearTimers();
     this.keys = null;
     this.state = {

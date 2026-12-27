@@ -25,6 +25,10 @@
   ],
   "routes": [
     {
+      "pattern": "mcp.devbeni.lol",
+      "custom_domain": true
+    },
+    {
       "pattern": "dismcp.devbeni.lol",
       "custom_domain": true
     }

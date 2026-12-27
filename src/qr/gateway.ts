@@ -54,3 +54,22 @@ export function asFiniteNumber(value: unknown, fallback: number): number {
 export function asNonEmptyString(value: unknown): string | null {
   return typeof value === "string" && value.length > 0 ? value : null;
 }
+
+/** Reads the ticket exchange answer. CAPTCHA challenge data is dropped on purpose. */
+export function parseExchangeResponse(bodyText: string): {
+  encryptedToken: string | null;
+  captcha: boolean;
+  detail: string | null;
+} {
+  let body: Record<string, unknown> = {};
+  try {
+    body = (JSON.parse(bodyText) as Record<string, unknown> | null) ?? {};
+  } catch {
+    // Not JSON: the HTTP status is all we can report.
+  }
+  return {
+    encryptedToken: asNonEmptyString(body.encrypted_token),
+    captcha: body.captcha_key !== undefined,
+    detail: asNonEmptyString(body.message)?.slice(0, 200) ?? null,
+  };
+}
