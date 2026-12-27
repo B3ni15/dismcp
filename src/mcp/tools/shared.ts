@@ -1,12 +1,12 @@
 import { z } from "zod";
 import type { DiscordClient, DiscordResult } from "../../discord/client";
 
-export interface AddTool {
+export interface AddTool<Client = DiscordClient> {
   <Schema extends z.ZodType>(definition: {
     name: string;
     description: string;
     inputSchema: Schema;
-    handler: (args: z.infer<Schema>, client: DiscordClient) => Promise<DiscordResult>;
+    handler: (args: z.infer<Schema>, client: Client) => Promise<DiscordResult>;
   }): void;
 }
 

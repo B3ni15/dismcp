@@ -1,31 +1,36 @@
 import { createMcpHandler } from "agents/mcp/server";
-import { extractToken } from "./auth";
+import { SITE_URL, extractToken } from "./auth";
 import type { Env } from "./env";
-import { jsonResponse, readJsonBody, validateDiscordToken, withSecurityHeaders } from "./http";
-import { createDiscordMcpServer } from "./mcp/server";
+import { jsonResponse, readJsonBody, withSecurityHeaders } from "./http";
 import { authorizeMcp } from "./oauth/mcp-auth";
 import { handleOAuth } from "./oauth/server";
 import { QrSession } from "./qr/session";
+import { MCP_ENDPOINTS, SERVICES } from "./services";
 
 export { QrSession };
 
-const mcpHandler = createMcpHandler(
-  (context) => {
-    const token = context.requestInfo ? extractToken(context.requestInfo) : null;
-    return createDiscordMcpServer(token);
-  },
-  {
-    route: "/mcp",
-    allowedOriginHostnames: ["dismcp.devbeni.lol", "localhost", "127.0.0.1"],
-    corsOptions: {
-      origin: "*",
-      headers:
-        "Content-Type, Accept, Authorization, X-Discord-Token, mcp-session-id, MCP-Protocol-Version, Mcp-Method, Mcp-Name",
-      methods: "GET, POST, DELETE, OPTIONS",
-      exposeHeaders: "mcp-session-id",
-      maxAge: 86400,
-    },
-  },
+const MCP_HANDLERS = new Map(
+  MCP_ENDPOINTS.map(({ path, service }) => {
+    const handler = createMcpHandler(
+      ({ requestInfo }) =>
+        requestInfo
+          ? service.createServer(extractToken(requestInfo, service.header), new URL(requestInfo.url).origin)
+          : service.createServer(null, SITE_URL),
+      {
+        route: path,
+        allowedOriginHostnames: ["mcp.devbeni.lol", "dismcp.devbeni.lol", "localhost", "127.0.0.1"],
+        corsOptions: {
+          origin: "*",
+          headers:
+            "Content-Type, Accept, Authorization, X-Discord-Token, X-API-Key, mcp-session-id, MCP-Protocol-Version, Mcp-Method, Mcp-Name",
+          methods: "GET, POST, DELETE, OPTIONS",
+          exposeHeaders: "mcp-session-id",
+          maxAge: 86400,
+        },
+      },
+    );
+    return [path, { service, handler }] as const;
+  }),
 );
 
 const MAX_TOKEN_LENGTH = 512;
@@ -80,14 +85,17 @@ async function handleQrCancel(request: Request, env: Env): Promise<Response> {
 }
 
 async function handleTokenValidate(request: Request): Promise<Response> {
-  const parsed = await readJsonBody<{ token?: unknown }>(request);
+  const parsed = await readJsonBody<{ token?: unknown; service?: unknown }>(request);
   if (!parsed.ok) return parsed.response;
+
+  const service = SERVICES.find((entry) => entry.id === (parsed.body.service ?? "discord"));
+  if (!service) return jsonResponse({ error: "Unknown service." }, 400);
 
   const raw = typeof parsed.body.token === "string" ? parsed.body.token.trim() : "";
   if (!raw) return jsonResponse({ error: "Missing token." }, 400);
   if (raw.length > MAX_TOKEN_LENGTH) return jsonResponse({ error: "Token is too long." }, 400);
 
-  const result = await validateDiscordToken(raw);
+  const result = await service.validate(raw);
   if (!result.ok) return jsonResponse({ error: result.error }, result.status);
   return jsonResponse(result.data, 200);
 }
@@ -104,16 +112,17 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
   const oauthResponse = await handleOAuth(request, env.TOKEN_KEY);
   if (oauthResponse) return oauthResponse;
 
-  if (path === "/mcp") {
+  const mcp = MCP_HANDLERS.get(path);
+  if (mcp) {
     let mcpRequest = request;
     if (request.method !== "OPTIONS") {
-      const auth = await authorizeMcp(request, env.TOKEN_KEY);
+      const auth = await authorizeMcp(request, env.TOKEN_KEY, mcp.service);
       if ("response" in auth) return auth.response;
       const headers = new Headers(request.headers);
-      headers.set("X-Discord-Token", auth.token);
+      headers.set(mcp.service.header, auth.token);
       mcpRequest = new Request(request, { headers });
     }
-    const response = await mcpHandler(mcpRequest, env, ctx);
+    const response = await mcp.handler(mcpRequest, env, ctx);
     const headers = new Headers(response.headers);
     headers.set("Cache-Control", "no-store");
     headers.set("X-Content-Type-Options", "nosniff");
@@ -148,7 +157,11 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
     return jsonResponse({ error: "Not found." }, 404);
   }
 
-  const assetResponse = await env.ASSETS.fetch(request);
+  // The docs used to live here; browsers keep the #section across the redirect.
+  if (path === "/docs" || path === "/docs/") return Response.redirect(`${url.origin}/`, 301);
+
+  const signIn = SERVICES.some((service) => path === `/${service.id}/authorize`);
+  const assetResponse = await env.ASSETS.fetch(signIn ? new URL("/authorize", url) : request);
   const contentType = assetResponse.headers.get("content-type") ?? "";
   return withSecurityHeaders(assetResponse, contentType.includes("text/html"));
 }

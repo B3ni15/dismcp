@@ -2,9 +2,10 @@
  * Stateless OAuth 2.1 authorization server for MCP clients. Client IDs, codes
  * and access tokens are sealed blobs, so nothing is stored.
  */
-import { jsonResponse, readJsonBody, validateDiscordToken } from "../http";
+import { jsonResponse, readJsonBody } from "../http";
+import { DISCORD, MCP_ENDPOINTS, SERVICES, type Service } from "../services";
 import { describeRedirect, isAllowedRedirectUri, matchesRedirectUri } from "./redirect";
-import { seal, toBase64Url, unseal } from "./seal";
+import { seal, servicePurpose, toBase64Url, unseal } from "./seal";
 
 export const ACCESS_TOKEN_PREFIX = "dmcp_";
 
@@ -42,15 +43,20 @@ function withCors(response: Response): Response {
 }
 
 function metadata(path: string, origin: string): object | null {
-  if (path === "/.well-known/oauth-protected-resource" || path === "/.well-known/oauth-protected-resource/mcp") {
-    return { resource: `${origin}/mcp`, authorization_servers: [origin] };
+  if (path === "/.well-known/oauth-protected-resource") path += "/mcp";
+  const resource = MCP_ENDPOINTS.find((entry) => path === `/.well-known/oauth-protected-resource${entry.path}`);
+  if (resource) {
+    return { resource: origin + resource.path, authorization_servers: [origin + resource.base] };
   }
-  if (path === "/.well-known/oauth-authorization-server") {
+  // Each service is its own issuer (RFC 8414 path form), so a sign-in can never land on the wrong one.
+  const server = MCP_ENDPOINTS.find((entry) => path === `/.well-known/oauth-authorization-server${entry.base}`);
+  if (server) {
+    const issuer = origin + server.base;
     return {
-      issuer: origin,
-      authorization_endpoint: `${origin}/authorize`,
-      token_endpoint: `${origin}/token`,
-      registration_endpoint: `${origin}/register`,
+      issuer,
+      authorization_endpoint: `${issuer}/authorize`,
+      token_endpoint: `${issuer}/token`,
+      registration_endpoint: `${issuer}/register`,
       response_types_supported: ["code"],
       grant_types_supported: ["authorization_code"],
       code_challenge_methods_supported: ["S256"],
@@ -118,10 +124,12 @@ async function approve(request: Request, key: string, fetchImpl?: typeof fetch):
   if (state !== undefined && state !== null && (typeof state !== "string" || state.length > MAX_STATE_LENGTH)) {
     return oauthError("invalid_request", "Invalid state.");
   }
-  const token = typeof body.discord_token === "string" ? body.discord_token.trim() : "";
-  if (!token || token.length > MAX_TOKEN_LENGTH) return oauthError("invalid_request", "Missing Discord token.");
+  const service = SERVICES.find((entry) => entry.id === body.service);
+  if (!service) return oauthError("invalid_request", "Unknown service.");
+  const token = typeof body.credential === "string" ? body.credential.trim() : "";
+  if (!token || token.length > MAX_TOKEN_LENGTH) return oauthError("invalid_request", `Missing ${service.credential}.`);
 
-  const valid = await validateDiscordToken(token, fetchImpl);
+  const valid = await service.validate(token, fetchImpl);
   if (!valid.ok) return jsonResponse({ error: valid.error }, valid.status);
 
   const code: Code = {
@@ -132,12 +140,12 @@ async function approve(request: Request, key: string, fetchImpl?: typeof fetch):
     e: Date.now() + CODE_TTL_MS,
   };
   const target = new URL(redirect_uri as string);
-  target.searchParams.set("code", await seal(key, "code", code));
+  target.searchParams.set("code", await seal(key, servicePurpose("code", service.id), code));
   if (typeof state === "string") target.searchParams.set("state", state);
   return jsonResponse({ redirect_to: target.href });
 }
 
-async function token(request: Request, key: string): Promise<Response> {
+async function token(request: Request, key: string, service: Service): Promise<Response> {
   const text = await request.text();
   if (text.length > 16 * 1024) return oauthError("invalid_request", "Request body too large.", 413);
   const form = new URLSearchParams(text);
@@ -145,7 +153,7 @@ async function token(request: Request, key: string): Promise<Response> {
   if (form.get("grant_type") !== "authorization_code") {
     return oauthError("unsupported_grant_type", "Only authorization_code is supported.");
   }
-  const code = await unseal<Code>(key, "code", form.get("code") ?? "");
+  const code = await unseal<Code>(key, servicePurpose("code", service.id), form.get("code") ?? "");
   const verifier = form.get("code_verifier") ?? "";
   const invalid = () => oauthError("invalid_grant", "The code is invalid or expired.");
   if (!code || code.e < Date.now() || !PKCE_VALUE.test(verifier)) return invalid();
@@ -155,7 +163,7 @@ async function token(request: Request, key: string): Promise<Response> {
   if (toBase64Url(new Uint8Array(digest)) !== code.h) return invalid();
 
   return jsonResponse({
-    access_token: ACCESS_TOKEN_PREFIX + (await seal(key, "access", { t: code.t })),
+    access_token: ACCESS_TOKEN_PREFIX + (await seal(key, servicePurpose("access", service.id), { t: code.t })),
     token_type: "Bearer",
   });
 }
@@ -171,6 +179,8 @@ export async function handleOAuth(
   const url = new URL(request.url);
   const path = url.pathname;
   const document = metadata(path, url.origin);
+  const service = SERVICES.find((entry) => path.startsWith(`/${entry.id}/`));
+  const endpoint = service ? path.slice(service.id.length + 1) : path;
 
   let method = "POST";
   let cors = false;
@@ -179,12 +189,12 @@ export async function handleOAuth(
     method = "GET";
     cors = true;
     handler = async () => jsonResponse(document);
-  } else if (path === "/register") {
+  } else if (endpoint === "/register") {
     cors = true;
     handler = (secret) => register(request, secret);
-  } else if (path === "/token") {
+  } else if (endpoint === "/token") {
     cors = true;
-    handler = (secret) => token(request, secret);
+    handler = (secret) => token(request, secret, service ?? DISCORD);
   } else if (path === "/api/oauth/client") {
     method = "GET";
     handler = (secret) => clientInfo(url, secret);

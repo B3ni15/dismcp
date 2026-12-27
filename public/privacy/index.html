@@ -3,27 +3,19 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Privacy Policy — dismcp</title>
+    <title>Privacy Policy — mcp.devbeni.lol</title>
     <meta name="description" content="dismcp Privacy Policy: zero storage by design. What is processed in memory, what is never collected, and how Cloudflare and Discord fit in.">
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-    <meta name="theme-color" content="#16181c" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="#000000">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/styles.css">
   </head>
   <body>
     <header class="site-header">
       <div class="container header-inner">
-        <a class="wordmark" href="/">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true">
-            <rect x="1" y="1" width="22" height="22" rx="6" fill="currentColor"/>
-            <path d="M6.5 8h11v6.5h-6L8.5 17v-2.5h-2z" fill="#fff"/>
-          </svg>
-          dismcp
-        </a>
+        <a class="wordmark" href="/"><img src="/favicon.svg" alt="" width="26" height="26">mcp.devbeni.lol</a>
         <nav class="header-nav" aria-label="Main">
-          <a href="/docs/">Docs</a>
-          <a class="nav-optional" href="https://github.com/B3ni15/dismcp" target="_blank" rel="noopener noreferrer">GitHub</a>
-          <a class="btn btn-primary btn-sm" href="/#connect">Get started</a>
+          <a href="/">Docs</a>
+          <a href="https://github.com/B3ni15/dismcp" target="_blank" rel="noopener noreferrer">GitHub</a>
         </nav>
       </div>
     </header>
@@ -51,8 +43,8 @@
           <p class="side-title">Legal &amp; help</p>
           <ul class="side-links">
             <li><a href="/terms/">Terms of Service</a></li>
-            <li><a href="/docs/">Documentation</a></li>
-            <li><a href="/docs/#privacy">Security overview</a></li>
+            <li><a href="/">Documentation</a></li>
+            <li><a href="/#privacy">Security overview</a></li>
             <li><a href="/#connect">Add to your client</a></li>
           </ul>
         </div>
@@ -60,10 +52,10 @@
 
       <main class="doc-content legal-content">
         <h1>Privacy Policy</h1>
-        <p class="updated">Last updated: December 18, 2026</p>
+        <p class="updated">Last updated: December 27, 2026</p>
         <p class="doc-lead">
           dismcp is built to know as little about you as technically possible. This policy explains, in plain
-          language, what is processed when you use <a href="https://dismcp.devbeni.lol">dismcp.devbeni.lol</a>, why,
+          language, what is processed when you use <a href="https://mcp.devbeni.lol">mcp.devbeni.lol</a>, why,
           and what is never collected.
         </p>
 
@@ -77,7 +69,7 @@
           <h2>1. Overview and controller</h2>
           <p>
             This Privacy Policy applies to the hosted dismcp service (the website, documentation, MCP endpoint and
-            HTTP API at <code>dismcp.devbeni.lol</code>). The service is operated by <strong>devbeni</strong>, the
+            HTTP API at <code>mcp.devbeni.lol</code>). The service is operated by <strong>devbeni</strong>, the
             maintainer of the open-source dismcp project ("we", "us"). For privacy questions, see
             <a href="#contact">Contact</a>.
           </p>
@@ -117,6 +109,14 @@
             <code>***</code>.
           </p>
 
+          <h3>UniFi API key</h3>
+          <p>
+            For the UniFi server you supply a UniFi API key instead. It is handled the same way: read from the request
+            or the sign-in page, checked with UniFi, returned to your MCP client encrypted, and sent only to
+            <code>https://api.ui.com</code>. Requests and responses, such as device, client and network data, pass
+            through memory for that single request and are not recorded.
+          </p>
+
           <h3>2.2 Discord API requests and responses</h3>
           <p>
             When your agent calls a dismcp tool, the Worker forwards the request to
@@ -151,7 +151,8 @@
           <p>
             The login page is served by Cloudflare Workers Static Assets. It does not set cookies, does not use
             <code>localStorage</code> or <code>sessionStorage</code>, and does not load third-party scripts, fonts,
-            analytics or pixels. Your token stays in the page's memory while the tab is open until you press Allow
+            analytics or pixels. To show you which account you are signing in with, it loads that account's avatar from
+            Discord's CDN (<code>cdn.discordapp.com</code>), so Discord sees your IP address. Your token stays in the page's memory while the tab is open until you press Allow
             or close it.
           </p>
         </section>
@@ -181,7 +182,7 @@
           <ul>
             <li>
               <strong>Cloudflare, Inc.</strong> hosts the Worker, Static Assets and Durable Objects. When your
-              browser or MCP client connects to <code>dismcp.devbeni.lol</code>, Cloudflare processes standard
+              browser or MCP client connects to <code>mcp.devbeni.lol</code>, Cloudflare processes standard
               network and technical data (such as IP address, TLS handshake details, request method, hostname, timing
               and security signals) to route and protect the connection, as described in
               <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener noreferrer">Cloudflare's Privacy Policy</a>.
@@ -193,6 +194,10 @@
               your behalf using your token. From Discord's perspective these requests are made as you. Discord's
               handling of your data is governed by
               <a href="https://discord.com/privacy" target="_blank" rel="noopener noreferrer">Discord's Privacy Policy</a>.
+            </li>
+            <li>
+              <strong>Ubiquiti Inc.</strong> receives the API calls the UniFi server makes with your API key, under
+              <a href="https://www.ui.com/legal/privacypolicy/" target="_blank" rel="noopener noreferrer">Ubiquiti's Privacy Policy</a>.
             </li>
             <li>
               <strong>GitHub, Inc.</strong> hosts the dismcp source code, documentation and issue tracker. Visiting
@@ -240,7 +245,7 @@
           <p>We design the service to minimise risk by holding as little as possible:</p>
           <ul>
             <li>all traffic is served over HTTPS/TLS;</li>
-            <li>strict Content-Security-Policy on HTML pages (no inline scripts or styles, no third-party origins), <code>X-Frame-Options: DENY</code>, <code>Referrer-Policy: no-referrer</code> and <code>X-Content-Type-Options: nosniff</code>;</li>
+            <li>strict Content-Security-Policy on HTML pages (no inline scripts or styles, no third-party origins except Discord's CDN for the avatar), <code>X-Frame-Options: DENY</code>, <code>Referrer-Policy: no-referrer</code> and <code>X-Content-Type-Options: nosniff</code>;</li>
             <li><code>Cache-Control: no-store</code> on MCP and API responses, including the one-time token delivery;</li>
             <li>tokens are held in memory only, redacted from error messages and never committed to storage;</li>
             <li>QR login uses a fresh RSA-OAEP key pair per session and an unguessable random session ID, and delivers the token once;</li>
@@ -316,20 +321,17 @@
 
         <nav class="doc-pager" aria-label="More pages">
           <a href="/terms/">Terms of Service</a>
-          <a href="/docs/">Documentation</a>
-          <a href="/">Home</a>
+          <a href="/">Documentation</a>
         </nav>
       </main>
     </div>
 
     <footer class="site-footer">
       <div class="container footer-inner">
-        <p>© 2026 devbeni. MIT license. Not affiliated with Discord Inc.</p>
+        <p>© 2026 devbeni. MIT license. Not affiliated with Discord Inc. or Ubiquiti Inc.</p>
         <nav class="footer-nav" aria-label="Footer">
-          <a href="/docs/">Docs</a>
           <a href="/privacy/">Privacy</a>
           <a href="/terms/">Terms</a>
-          <a href="https://github.com/B3ni15/dismcp" target="_blank" rel="noopener noreferrer">GitHub</a>
         </nav>
       </div>
     </footer>

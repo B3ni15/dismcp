@@ -1,4 +1,5 @@
-export const LOGIN_URL = "https://dismcp.devbeni.lol/#connect";
+export const SITE_URL = "https://mcp.devbeni.lol";
+export const LOGIN_URL = `${SITE_URL}/#discord`;
 
 export interface ToolErrorResult {
   isError: true;
@@ -16,11 +17,11 @@ function cleanToken(value: string | null | undefined): string | null {
 }
 
 /**
- * Extracts the Discord user token from an MCP request.
- * Precedence: X-Discord-Token header > Authorization (Bearer or raw) > ?token= query.
+ * Extracts the credential from an MCP request.
+ * Precedence: the service's own header > Authorization (Bearer or raw) > ?token= query.
  */
-export function extractToken(request: Request): string | null {
-  const custom = cleanToken(request.headers.get("x-discord-token"));
+export function extractToken(request: Request, header = "X-Discord-Token"): string | null {
+  const custom = cleanToken(request.headers.get(header));
   if (custom) return custom;
 
   const authorization = cleanToken(request.headers.get("authorization"));
@@ -52,9 +53,9 @@ export function loginRequiredMessage(reason = "No Discord token was provided."):
     "This MCP server stores nothing. Your Discord user token must be supplied with each request:",
     "  • header  X-Discord-Token: <token>",
     "  • header  Authorization: Bearer <token>",
-    "  • or URL  https://dismcp.devbeni.lol/mcp?token=<token>",
+    "  • or URL  https://mcp.devbeni.lol/discord/mcp?token=<token>",
     "",
-    "Ask the user to sign in again: re-authenticate dismcp in the MCP client (Claude Code: /mcp).",
+    "Ask the user to sign in again: re-authenticate Discord in the MCP client (Claude Code: /mcp).",
     `Setup instructions: ${LOGIN_URL}`,
   ].join("\n");
 }
@@ -69,7 +70,7 @@ export function authErrorResult(
     [
       `Discord rejected the request (HTTP ${status}). The Discord token may be missing, expired, or invalid.`,
       "",
-      `Re-authenticate dismcp in your MCP client (Claude Code: /mcp) to sign in again. Setup instructions: ${LOGIN_URL}`,
+      `Re-authenticate Discord in your MCP client (Claude Code: /mcp) to sign in again. Setup instructions: ${LOGIN_URL}`,
       "dismcp stores no account data; the token is only sent with your requests.",
       "",
       `Discord response: ${body}`,

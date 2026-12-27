@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { authorizeMcp } from "../src/oauth/mcp-auth";
 import { isAllowedRedirectUri, matchesRedirectUri } from "../src/oauth/redirect";
 import { unseal } from "../src/oauth/seal";
 import { handleOAuth } from "../src/oauth/server";
+import { DISCORD, UNIFI } from "../src/services";
 
 const KEY = btoa("k".repeat(32));
 const BASE = "https://mcp.test";
@@ -59,7 +61,8 @@ async function approve(clientId: string, overrides: Record<string, unknown> = {}
       state: "xyz",
       code_challenge: await challenge(VERIFIER),
       code_challenge_method: "S256",
-      discord_token: "discord-token",
+      service: "discord",
+      credential: "discord-token",
       ...overrides,
     }),
     KEY,
@@ -137,6 +140,40 @@ describe("OAuth endpoints", () => {
     expect((await call("/token", { method: "OPTIONS" })).status).toBe(204);
   });
 
+  it("gives each service its own issuer", async () => {
+    for (const id of ["discord", "unifi"]) {
+      const resource = await call(`/.well-known/oauth-protected-resource/${id}/mcp`);
+      expect(await resource.json()).toEqual({ resource: `${BASE}/${id}/mcp`, authorization_servers: [`${BASE}/${id}`] });
+      const server = await call(`/.well-known/oauth-authorization-server/${id}`);
+      expect(await server.json()).toMatchObject({
+        issuer: `${BASE}/${id}`,
+        authorization_endpoint: `${BASE}/${id}/authorize`,
+        token_endpoint: `${BASE}/${id}/token`,
+        registration_endpoint: `${BASE}/${id}/register`,
+      });
+      expect((await call(`/${id}/register`, postJson({ redirect_uris: [REDIRECT] }))).status).toBe(201);
+    }
+  });
+
+  it("never lets a UniFi sign-in work as a Discord one", async () => {
+    const clientId = await register();
+    const code = (await getCode(clientId, { service: "unifi", credential: "unifi-key" })).searchParams.get("code") as string;
+    expect(await errorOf(await exchange(clientId, code))).toBe("invalid_grant");
+
+    const form = { grant_type: "authorization_code", client_id: clientId, code, redirect_uri: REDIRECT, code_verifier: VERIFIER };
+    const response = await call("/unifi/token", postForm(form));
+    const { access_token } = (await response.json()) as { access_token: string };
+    const mcp = (id: string) =>
+      new Request(`${BASE}/${id}/mcp`, { method: "POST", headers: { Authorization: `Bearer ${access_token}` } });
+    expect(await authorizeMcp(mcp("unifi"), KEY, UNIFI)).toEqual({ token: "unifi-key" });
+
+    const rejected = await authorizeMcp(mcp("discord"), KEY, DISCORD);
+    if (!("response" in rejected)) throw new Error("expected a rejection");
+    expect(rejected.response.headers.get("WWW-Authenticate")).toContain(
+      `${BASE}/.well-known/oauth-protected-resource/discord/mcp`,
+    );
+  });
+
   it("runs the full flow and seals the Discord token", async () => {
     const clientId = await register();
 
@@ -193,6 +230,7 @@ describe("OAuth endpoints", () => {
     expect((await approve(clientId, { redirect_uri: "https://evil.com/cb" })).status).toBe(400);
     expect((await approve(clientId, { code_challenge_method: "plain" })).status).toBe(400);
     expect((await approve(clientId, { code_challenge: "" })).status).toBe(400);
+    expect((await approve(clientId, { service: "other" })).status).toBe(400);
     expect((await approve(clientId, {}, badDiscord)).status).toBe(401);
   });
 

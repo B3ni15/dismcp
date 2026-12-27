@@ -5,7 +5,8 @@ export const HTML_CSP = [
   "default-src 'self'",
   "script-src 'self'",
   "style-src 'self'",
-  "img-src 'self' data:",
+  // Discord's CDN serves the avatar in the sign-in preview.
+  "img-src 'self' data: https://cdn.discordapp.com",
   "connect-src 'self'",
   "font-src 'self'",
   "object-src 'none'",
