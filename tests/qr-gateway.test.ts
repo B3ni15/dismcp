@@ -6,6 +6,7 @@ import {
   buildInitPayload,
   buildNonceProofPayload,
   buildQrUrl,
+  parseExchangeResponse,
   parseGatewayMessage,
 } from "../src/qr/gateway";
 
@@ -36,6 +37,37 @@ describe("QR gateway helpers", () => {
     expect(buildQrUrl("UZ0-kOVzXDZTFVV5_QlpURSO2BQHrtkKWHNpIGoDI0k")).toBe(
       "https://discord.com/ra/UZ0-kOVzXDZTFVV5_QlpURSO2BQHrtkKWHNpIGoDI0k",
     );
+  });
+
+  it("parses a CAPTCHA challenge from the ticket exchange response", () => {
+    const parsed = parseExchangeResponse(
+      JSON.stringify({
+        captcha_key: ["captcha-required"],
+        captcha_service: "hcaptcha",
+        captcha_sitekey: "site-key",
+        captcha_rqdata: "rq-data",
+        captcha_rqtoken: "rq-token",
+        captcha_session_id: "session",
+        should_serve_invisible: true,
+      }),
+    );
+    expect(parsed.encryptedToken).toBeNull();
+    expect(parsed.captcha).toEqual({
+      service: "hcaptcha",
+      sitekey: "site-key",
+      rqdata: "rq-data",
+      rqtoken: "rq-token",
+      sessionId: "session",
+      invisible: true,
+    });
+  });
+
+  it("returns no CAPTCHA for an ordinary exchange response", () => {
+    expect(parseExchangeResponse('{"encrypted_token":"tok"}')).toEqual({
+      encryptedToken: "tok",
+      captcha: null,
+      detail: null,
+    });
   });
 
   it("coerces untrusted gateway fields safely", () => {

@@ -23,6 +23,9 @@
   var qrStartBtn = $("qr-start");
   var qrImage = $("qr-image");
   var qrStatus = $("qr-status");
+  var qrCaptcha = $("qr-captcha");
+  var qrCaptchaWidget = $("qr-captcha-widget");
+  var qrCaptchaError = $("qr-captcha-error");
   var qrCancelBtn = $("qr-cancel");
   var qrRestartBtn = $("qr-restart");
 
@@ -63,6 +66,12 @@
   var qrId = null;
   var pollGen = 0;
   var pollTimer = null;
+  var hcaptchaPromise = null;
+  var captchaWidgetId = null;
+  var captchaSignature = null;
+  var captchaBusy = false;
+  // Discord's hCaptcha sitekey is issued for discord.com, so the widget is told it runs there.
+  var CAPTCHA_HOST = "discord.com";
 
   function displayName(user) {
     if (!user || typeof user !== "object") return "Discord user";
@@ -173,6 +182,7 @@
   /* ---------- QR login ---------- */
 
   function showQrIdle() {
+    clearCaptchaWidget();
     qrActive.hidden = true;
     qrIdle.hidden = false;
     qrImage.removeAttribute("src");
@@ -201,11 +211,163 @@
   }
 
   function showQrFailure(message) {
+    clearCaptchaWidget();
     setQrStatus(message, "error");
     $("qr-frame").hidden = true;
     $("qr-hint").hidden = true;
     qrRestartBtn.hidden = false;
     qrCancelBtn.hidden = true;
+  }
+
+  /* ---------- CAPTCHA ---------- */
+
+  function clearCaptchaWidget() {
+    captchaSignature = null;
+    captchaBusy = false;
+    if (captchaWidgetId !== null && window.hcaptcha) {
+      try {
+        window.hcaptcha.remove(captchaWidgetId);
+      } catch (_error) {
+        // The widget may already be gone.
+      }
+    }
+    captchaWidgetId = null;
+    if (qrCaptchaWidget) qrCaptchaWidget.textContent = "";
+    if (qrCaptchaError) {
+      qrCaptchaError.hidden = true;
+      qrCaptchaError.textContent = "";
+    }
+    if (qrCaptcha) qrCaptcha.hidden = true;
+  }
+
+  function loadHcaptcha() {
+    if (window.hcaptcha) return Promise.resolve(window.hcaptcha);
+    if (hcaptchaPromise) return hcaptchaPromise;
+    hcaptchaPromise = new Promise(function (resolve, reject) {
+      var script = document.createElement("script");
+      script.src = "https://js.hcaptcha.com/1/api.js?render=explicit&host=" + encodeURIComponent(CAPTCHA_HOST);
+      script.async = true;
+      script.onload = function () {
+        if (!window.hcaptcha) {
+          reject(new Error("Could not load the CAPTCHA."));
+          return;
+        }
+        resolve(window.hcaptcha);
+      };
+      script.onerror = function () {
+        hcaptchaPromise = null;
+        reject(new Error("Could not load the CAPTCHA."));
+      };
+      document.head.appendChild(script);
+    });
+    return hcaptchaPromise;
+  }
+
+  async function submitCaptcha(token, gen) {
+    if (gen !== pollGen || !qrId || captchaBusy) return;
+    captchaBusy = true;
+    setQrStatus("Checking your CAPTCHA answer…", null);
+    try {
+      var res = await fetch("/api/qr/captcha?id=" + encodeURIComponent(qrId), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ captcha_key: token }),
+      });
+      var data = await res.json().catch(function () {
+        return null;
+      });
+      if (gen !== pollGen || !qrId) return;
+      captchaBusy = false;
+      if (!res.ok || !data) {
+        if (window.hcaptcha && captchaWidgetId !== null) window.hcaptcha.reset(captchaWidgetId);
+        setQrStatus((data && data.error) || "Could not check the CAPTCHA answer. Try again.", "error");
+        return;
+      }
+      if (data.status === "captcha_required") clearCaptchaWidget();
+      handleQrSnapshot(data, gen);
+    } catch (_error) {
+      if (gen !== pollGen) return;
+      captchaBusy = false;
+      if (window.hcaptcha && captchaWidgetId !== null) window.hcaptcha.reset(captchaWidgetId);
+      setQrStatus("Network error while checking the CAPTCHA answer. Try again.", "error");
+    }
+  }
+
+  function showQrCaptcha(captcha, gen) {
+    qrIdle.hidden = true;
+    qrActive.hidden = false;
+    $("qr-frame").hidden = true;
+    $("qr-hint").hidden = true;
+    qrRestartBtn.hidden = true;
+    qrCancelBtn.hidden = false;
+    qrCaptcha.hidden = false;
+
+    if (!captcha || typeof captcha.sitekey !== "string" || !captcha.sitekey) {
+      clearCaptchaWidget();
+      showQrFailure("Discord asked for a CAPTCHA, but this page cannot show it. Use the Token tab or try a new QR code.");
+      return;
+    }
+    if ((captcha.service || "hcaptcha") !== "hcaptcha") {
+      clearCaptchaWidget();
+      showQrFailure("Discord asked for a CAPTCHA type this page cannot show. Use the Token tab or try a new QR code.");
+      return;
+    }
+    if (!captchaBusy) setQrStatus("Discord asked for a CAPTCHA. Complete it to continue.", null);
+
+    var signature = [captcha.sitekey, captcha.rqdata || "", captcha.invisible ? "1" : "0"].join("|");
+    if (signature === captchaSignature && captchaWidgetId !== null) return;
+    captchaSignature = signature;
+    qrCaptchaError.hidden = true;
+
+    loadHcaptcha()
+      .then(function (hcaptcha) {
+        if (gen !== pollGen || qrCaptcha.hidden) return;
+        if (captchaWidgetId !== null) {
+          try {
+            hcaptcha.remove(captchaWidgetId);
+          } catch (_error) {
+            // The previous widget may already be gone.
+          }
+          captchaWidgetId = null;
+        }
+        qrCaptchaWidget.textContent = "";
+        var options = {
+          sitekey: captcha.sitekey,
+          theme: "dark",
+          callback: function (token) {
+            void submitCaptcha(token, gen);
+          },
+          "expired-callback": function () {
+            if (gen !== pollGen) return;
+            setQrStatus("The CAPTCHA expired. Reload it and try again.", "error");
+          },
+          "error-callback": function () {
+            if (gen !== pollGen) return;
+            setQrStatus("The CAPTCHA could not be loaded. Check your connection and try again.", "error");
+          },
+        };
+        if (captcha.invisible) options.size = "invisible";
+        try {
+          captchaWidgetId = hcaptcha.render(qrCaptchaWidget, options);
+          if (captcha.rqdata) hcaptcha.setData(captchaWidgetId, { rqdata: captcha.rqdata });
+          if (captcha.invisible) {
+            hcaptcha.execute(captchaWidgetId, captcha.rqdata ? { rqdata: captcha.rqdata } : undefined);
+          }
+        } catch (_error) {
+          captchaWidgetId = null;
+          captchaSignature = null;
+          qrCaptchaError.textContent = "Could not load the CAPTCHA. Use the Token tab or generate a new QR code.";
+          qrCaptchaError.hidden = false;
+        }
+      })
+      .catch(function (error) {
+        if (gen !== pollGen) return;
+        captchaSignature = null;
+        qrCaptchaError.textContent =
+          (error instanceof Error ? error.message : "Could not load the CAPTCHA.") +
+          " Use the Token tab or generate a new QR code.";
+        qrCaptchaError.hidden = false;
+      });
   }
 
   function stopPolling() {
@@ -237,6 +399,7 @@
     if (status === "ready") {
       stopPolling();
       qrId = null;
+      clearCaptchaWidget();
       qrRestartBtn.hidden = true;
       qrCancelBtn.hidden = false;
       if (typeof data.token !== "string" || !data.token) {
@@ -247,7 +410,13 @@
       return;
     }
 
+    if (status === "captcha_required") {
+      showQrCaptcha(data.captcha, gen);
+      return;
+    }
+
     if (status === "pending" || status === "scanned" || status === "starting") {
+      if (!qrCaptcha.hidden) clearCaptchaWidget();
       showQrActive();
       renderQrImage(data.qr_svg);
       qrRestartBtn.hidden = true;
@@ -273,6 +442,7 @@
     // Terminal: expired, cancelled or error.
     stopPolling();
     qrId = null;
+    clearCaptchaWidget();
     var fallback =
       status === "expired"
         ? "QR code expired. Generate a new one."
@@ -329,6 +499,7 @@
         throw new Error((data && data.error) || "Could not start the QR login. Try again.");
       }
       qrId = data.id;
+      clearCaptchaWidget();
       showQrActive();
       showPreview(null);
       if (qrImage.getAttribute("src")) qrImage.removeAttribute("src");

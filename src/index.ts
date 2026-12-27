@@ -89,6 +89,31 @@ async function handleQrCancel(request: Request, env: Env): Promise<Response> {
   });
 }
 
+async function handleQrCaptcha(request: Request, env: Env): Promise<Response> {
+  const id = new URL(request.url).searchParams.get("id");
+  const stub = getQrStub(env, id);
+  if (!stub) return jsonResponse({ error: "Invalid or missing session id." }, 400);
+  const parsed = await readJsonBody<{ captcha_key?: unknown }>(request, 16 * 1024);
+  if (!parsed.ok) return parsed.response;
+  const captchaKey = typeof parsed.body.captcha_key === "string" ? parsed.body.captcha_key.trim() : "";
+  if (!captchaKey) return jsonResponse({ error: "Missing CAPTCHA answer." }, 400);
+  if (captchaKey.length > 12_000) return jsonResponse({ error: "CAPTCHA answer is too long." }, 400);
+  const response = await stub.fetch("https://qr.internal/captcha", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ captcha_key: captchaKey }),
+  });
+  const data = await response.text();
+  return new Response(data, {
+    status: response.status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
+
 async function handleTokenValidate(request: Request): Promise<Response> {
   const parsed = await readJsonBody<{ token?: unknown; service?: unknown }>(request);
   if (!parsed.ok) return parsed.response;
@@ -156,6 +181,11 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
   if (path === "/api/qr/cancel") {
     if (request.method !== "POST") return jsonResponse({ error: "Method not allowed." }, 405);
     return handleQrCancel(request, env);
+  }
+
+  if (path === "/api/qr/captcha") {
+    if (request.method !== "POST") return jsonResponse({ error: "Method not allowed." }, 405);
+    return handleQrCaptcha(request, env);
   }
 
   if (path.startsWith("/api/")) {

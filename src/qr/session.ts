@@ -23,6 +23,7 @@ import {
   buildQrUrl,
   parseExchangeResponse,
   parseGatewayMessage,
+  type CaptchaChallenge,
   type GatewayMessage,
   type QrStatus,
 } from "./gateway";
@@ -36,6 +37,8 @@ interface QrState {
   token?: string;
   error?: string;
   errorCode?: "captcha_required" | "rate_limited";
+  /** Full CAPTCHA challenge, kept server-side until the browser sends an answer. */
+  captcha?: CaptchaChallenge;
   /** When the ticket exchange is tried again after a Discord rate limit. */
   retryAt?: number;
   expiresAt?: number;
@@ -82,16 +85,20 @@ export class QrSession extends DurableObject<Env> {
   private qrReady: (() => void) | null = null;
   private delivered = false;
   private exchanging = false;
+  private ticket: string | null = null;
+  private captchaBusy = false;
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === "/start" && request.method === "POST") return this.handleStart();
     if (url.pathname === "/status" && request.method === "GET") return this.handleStatus();
+    if (url.pathname === "/captcha" && request.method === "POST") return this.handleCaptcha(request);
     if (url.pathname === "/cancel" && request.method === "POST") return this.handleCancel();
     return json({ error: "Not found" }, 404);
   }
 
   private snapshot(): Record<string, unknown> {
+    const captcha = this.state.captcha;
     return {
       status: this.state.status,
       qr_url: this.state.qrUrl,
@@ -99,6 +106,15 @@ export class QrSession extends DurableObject<Env> {
       user: this.state.user,
       error: this.state.error,
       error_code: this.state.errorCode,
+      // rqtoken and session_id stay on the server; the widget only needs sitekey and rqdata.
+      captcha: captcha
+        ? {
+            service: captcha.service,
+            sitekey: captcha.sitekey,
+            rqdata: captcha.rqdata,
+            invisible: captcha.invisible,
+          }
+        : undefined,
       retry_at: this.state.retryAt,
       expires_at: this.state.expiresAt,
     };
@@ -146,6 +162,7 @@ export class QrSession extends DurableObject<Env> {
     this.clearTimers();
     this.closeSocket();
     this.keys = null;
+    this.ticket = null;
   }
 
   private send(payload: string): boolean {
@@ -184,6 +201,7 @@ export class QrSession extends DurableObject<Env> {
     this.cleanup();
     this.delivered = false;
     this.exchanging = false;
+    this.captchaBusy = false;
     this.keys = null;
     this.state = { status: "starting" };
   }
@@ -339,34 +357,53 @@ export class QrSession extends DurableObject<Env> {
     }, interval);
   }
 
-  private postTicket(ticket: string): Promise<Response> {
+  private postTicket(ticket: string, captchaKey?: string): Promise<Response> {
+    const headers: Record<string, string> = {
+      Accept: "*/*",
+      "Accept-Language": "en-US",
+      "Content-Type": "application/json",
+      Origin: REMOTE_AUTH_ORIGIN,
+      Referer: "https://discord.com/login",
+      "User-Agent": BROWSER_USER_AGENT,
+      "X-Discord-Locale": "en-US",
+    };
+    const challenge = this.state.captcha;
+    if (captchaKey && challenge) {
+      headers["X-Captcha-Key"] = captchaKey;
+      if (challenge.rqtoken) headers["X-Captcha-Rqtoken"] = challenge.rqtoken;
+      if (challenge.sessionId) headers["X-Captcha-Session-Id"] = challenge.sessionId;
+    }
     return fetch(REMOTE_AUTH_LOGIN_URL, {
       method: "POST",
-      headers: {
-        Accept: "*/*",
-        "Accept-Language": "en-US",
-        "Content-Type": "application/json",
-        Origin: REMOTE_AUTH_ORIGIN,
-        Referer: "https://discord.com/login",
-        "User-Agent": BROWSER_USER_AGENT,
-        "X-Discord-Locale": "en-US",
-      },
+      headers,
       body: JSON.stringify({ ticket }),
       signal: AbortSignal.timeout(EXCHANGE_TIMEOUT_MS),
     });
   }
 
-  private async exchangeTicket(ticket: string): Promise<void> {
+  /** Keeps the session alive while the user solves a CAPTCHA. */
+  private armExpiry(): void {
+    if (this.expiryTimer !== null) {
+      clearTimeout(this.expiryTimer);
+      this.expiryTimer = null;
+    }
+    if (this.state.expiresAt === undefined) return;
+    const delay = Math.max(0, this.state.expiresAt - Date.now());
+    this.expiryTimer = setTimeout(() => this.expire(), delay);
+  }
+
+  private async exchangeTicket(ticket: string, captchaKey?: string): Promise<void> {
     const keys = this.keys;
     if (!keys) throw new Error("Encryption keys are not available.");
     // Discord may close the socket once it has sent the ticket; only the exchange counts from here.
     this.exchanging = true;
+    this.ticket = ticket;
     this.clearTimers();
     const giveUpAt = Date.now() + MAX_RATE_LIMIT_WAIT_MS;
     let response: Response;
     let bodyText: string;
     for (;;) {
-      response = await this.postTicket(ticket);
+      response = await this.postTicket(ticket, captchaKey);
       bodyText = await response.text();
       if (response.status !== 429) break;
 
@@ -388,11 +425,13 @@ export class QrSession extends DurableObject<Env> {
     const { encryptedToken, captcha, detail } = parseExchangeResponse(bodyText);
 
     if (captcha) {
-      this.fail(
-        "Discord asked for a CAPTCHA before finishing this sign-in, and this page cannot show it. " +
-          "Try a new QR code in a few minutes, or use the Token tab.",
-        "captcha_required",
-      );
+      this.state = {
+        status: "captcha_required",
+        captcha,
+        user: this.state.user,
+        expiresAt: this.state.expiresAt,
+      };
+      this.armExpiry();
       return;
     }
     if (!response.ok || !encryptedToken) {
@@ -405,12 +444,44 @@ export class QrSession extends DurableObject<Env> {
     this.clearTimers();
     this.closeSocket();
     this.keys = null;
+    this.ticket = null;
     this.state = {
       status: "ready",
       user: this.state.user,
       token,
       expiresAt: this.state.expiresAt,
     };
+  }
+
+  private async handleCaptcha(request: Request): Promise<Response> {
+    if (this.state.status !== "captcha_required" || !this.state.captcha || !this.ticket) {
+      return this.handleStatus();
+    }
+    if (this.captchaBusy) return json({ error: "The CAPTCHA answer is already being checked." }, 409);
+
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return json({ error: "Invalid request body." }, 400);
+    }
+    const record = (body ?? {}) as Record<string, unknown>;
+    const captchaKey = typeof record.captcha_key === "string" ? record.captcha_key.trim() : "";
+    if (!captchaKey || captchaKey.length > 12_000) {
+      return json({ error: "Missing CAPTCHA answer." }, 400);
+    }
+
+    this.captchaBusy = true;
+    try {
+      await this.exchangeTicket(this.ticket, captchaKey);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      this.fail(`Discord login error: ${detail}`);
+    } finally {
+      this.captchaBusy = false;
+    }
+    // A successful exchange delivers the token exactly once, like any other /status read.
+    return this.handleStatus();
   }
 
   private handleClose(code: number, reason: string): void {

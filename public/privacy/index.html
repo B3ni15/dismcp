@@ -155,10 +155,12 @@
           <h3>2.4 Login page in your browser</h3>
           <p>
             The login page is served by Cloudflare Workers Static Assets. It does not set cookies, does not use
-            <code>localStorage</code> or <code>sessionStorage</code>, and does not load third-party scripts, fonts,
-            analytics or pixels. To show you which account you are signing in with, it loads that account's avatar from
-            Discord's CDN (<code>cdn.discordapp.com</code>), so Discord sees your IP address. Your token stays in the page's memory while the tab is open until you press Allow
-            or close it.
+            <code>localStorage</code> or <code>sessionStorage</code>, and does not load analytics or pixels. To show
+            you which account you are signing in with, it loads that account's avatar from Discord's CDN
+            (<code>cdn.discordapp.com</code>), so Discord sees your IP address. If Discord requires a CAPTCHA to finish
+            QR sign-in, the page loads hCaptcha's script and widget so you can solve it; hCaptcha then receives your IP
+            address, browser data and your CAPTCHA answer. Your token stays in the page's memory while the tab is open
+            until you press Allow or close it.
           </p>
         </section>
 
@@ -199,6 +201,11 @@
               your behalf using your token. From Discord's perspective these requests are made as you. Discord's
               handling of your data is governed by
               <a href="https://discord.com/privacy" target="_blank" rel="noopener noreferrer">Discord's Privacy Policy</a>.
+            </li>
+            <li>
+              <strong>hCaptcha (Intuition Machines, Inc.)</strong> is loaded on the login page only when Discord asks
+              for a CAPTCHA during QR sign-in. It receives your IP address, browser data and the CAPTCHA answer under
+              <a href="https://www.hcaptcha.com/privacy" target="_blank" rel="noopener noreferrer">hCaptcha's Privacy Policy</a>.
             </li>
             <li>
               <strong>Ubiquiti Inc.</strong> receives the API calls the UniFi server makes with your API key, under
@@ -250,7 +257,7 @@
           <p>We design the service to minimise risk by holding as little as possible:</p>
           <ul>
             <li>all traffic is served over HTTPS/TLS;</li>
-            <li>strict Content-Security-Policy on HTML pages (no inline scripts or styles, no third-party origins except Discord's CDN for the avatar), <code>X-Frame-Options: DENY</code>, <code>Referrer-Policy: no-referrer</code> and <code>X-Content-Type-Options: nosniff</code>;</li>
+            <li>strict Content-Security-Policy on HTML pages (no third-party origins except Discord's CDN for the avatar and hCaptcha when a CAPTCHA is required), <code>X-Frame-Options: DENY</code>, <code>Referrer-Policy: no-referrer</code> and <code>X-Content-Type-Options: nosniff</code>;</li>
             <li><code>Cache-Control: no-store</code> on MCP and API responses, including the one-time token delivery;</li>
             <li>tokens are held in memory only, redacted from error messages and never committed to storage;</li>
             <li>QR login uses a fresh RSA-OAEP key pair per session and an unguessable random session ID, and delivers the token once;</li>

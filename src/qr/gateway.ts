@@ -2,6 +2,7 @@ export type QrStatus =
   | "starting"
   | "pending"
   | "scanned"
+  | "captcha_required"
   | "ready"
   | "expired"
   | "cancelled"
@@ -55,10 +56,19 @@ export function asNonEmptyString(value: unknown): string | null {
   return typeof value === "string" && value.length > 0 ? value : null;
 }
 
-/** Reads the ticket exchange answer. CAPTCHA challenge data is dropped on purpose. */
+export interface CaptchaChallenge {
+  service: string;
+  sitekey: string | null;
+  rqdata: string | null;
+  rqtoken: string | null;
+  sessionId: string | null;
+  invisible: boolean;
+}
+
+/** Reads the ticket exchange answer, including a CAPTCHA challenge when Discord asks for one. */
 export function parseExchangeResponse(bodyText: string): {
   encryptedToken: string | null;
-  captcha: boolean;
+  captcha: CaptchaChallenge | null;
   detail: string | null;
 } {
   let body: Record<string, unknown> = {};
@@ -69,7 +79,17 @@ export function parseExchangeResponse(bodyText: string): {
   }
   return {
     encryptedToken: asNonEmptyString(body.encrypted_token),
-    captcha: body.captcha_key !== undefined,
+    captcha:
+      body.captcha_key !== undefined
+        ? {
+            service: asNonEmptyString(body.captcha_service) ?? "hcaptcha",
+            sitekey: asNonEmptyString(body.captcha_sitekey),
+            rqdata: asNonEmptyString(body.captcha_rqdata),
+            rqtoken: asNonEmptyString(body.captcha_rqtoken),
+            sessionId: asNonEmptyString(body.captcha_session_id),
+            invisible: body.should_serve_invisible === true,
+          }
+        : null,
     detail: asNonEmptyString(body.message)?.slice(0, 200) ?? null,
   };
 }

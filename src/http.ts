@@ -3,12 +3,16 @@ import { DiscordClient } from "./discord/client";
 
 export const HTML_CSP = [
   "default-src 'self'",
-  "script-src 'self'",
-  "style-src 'self'",
+  // hCaptcha is loaded only when Discord asks for a CAPTCHA during QR sign-in.
+  "script-src 'self' https://hcaptcha.com https://*.hcaptcha.com",
+  "style-src 'self' 'unsafe-inline' https://hcaptcha.com https://*.hcaptcha.com",
   // Discord's CDN serves the avatar in the sign-in preview.
-  "img-src 'self' data: https://cdn.discordapp.com",
-  "connect-src 'self'",
-  "font-src 'self'",
+  "img-src 'self' data: https://cdn.discordapp.com https://hcaptcha.com https://*.hcaptcha.com",
+  "connect-src 'self' https://hcaptcha.com https://*.hcaptcha.com",
+  "font-src 'self' https://hcaptcha.com https://*.hcaptcha.com",
+  "frame-src https://hcaptcha.com https://*.hcaptcha.com",
+  "media-src https://hcaptcha.com https://*.hcaptcha.com",
+  "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'self'",
