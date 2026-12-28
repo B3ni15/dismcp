@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>MCP servers for Discord, UniFi, TikTok and Instagram: documentation</title>
-    <meta name="description" content="Remote MCP servers for Discord, UniFi, TikTok and Instagram. Add a URL to your AI client, sign in, and use your own account. Nothing is stored.">
+    <title>MCP servers for Discord, UniFi and TikTok: documentation</title>
+    <meta name="description" content="Remote MCP servers for Discord, UniFi and TikTok. Add a URL to your AI client, sign in, and use your own account. Nothing is stored.">
     <meta name="theme-color" content="#000000">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="icon" href="/icons/mcp.png" type="image/png" sizes="512x512">
@@ -48,13 +48,6 @@
           <ul class="side-links">
             <li><a href="#tiktok">TikTok sign-in</a></li>
             <li><a href="#tiktok-tools">TikTok tools</a></li>
-          </ul>
-        </div>
-        <div class="side-group svc-instagram">
-          <p class="side-title"><img src="/icons/instagram.svg" alt="" width="18" height="18">Instagram</p>
-          <ul class="side-links">
-            <li><a href="#instagram">Instagram sign-in</a></li>
-            <li><a href="#instagram-tools">Instagram tools</a></li>
           </ul>
         </div>
         <div class="side-group">
@@ -110,17 +103,6 @@
               </dl>
               <a href="#tiktok">Set up TikTok</a>
             </article>
-            <article class="mcp-card svc-instagram">
-              <img src="/icons/instagram.svg" alt="" width="72" height="72">
-              <h2>Instagram</h2>
-              <p>Read and act as your Instagram account: profile, posts, Reels, stories, feed, comments, likes, follows and direct messages.</p>
-              <dl>
-                <div><dt>Sign in with</dt><dd>Username and password (with 2FA), or cookies</dd></div>
-                <div><dt>Address</dt><dd><code>https://instagram.mcp.devbeni.lol/mcp</code></dd></div>
-                <div><dt>Tools</dt><dd>21</dd></div>
-              </dl>
-              <a href="#instagram">Set up Instagram</a>
-            </article>
           </div>
         </section>
 
@@ -135,8 +117,7 @@
   "mcpServers": {
     "discord": { "url": "https://discord.mcp.devbeni.lol/mcp" },
     "unifi": { "url": "https://unifi.mcp.devbeni.lol/mcp" },
-    "tiktok": { "url": "https://tiktok.mcp.devbeni.lol/mcp" },
-    "instagram": { "url": "https://instagram.mcp.devbeni.lol/mcp" }
+    "tiktok": { "url": "https://tiktok.mcp.devbeni.lol/mcp" }
   }
 }</code></pre>
           <p>For clients that only run local servers, bridge with <code>mcp-remote</code>:</p>
@@ -517,95 +498,6 @@
           </div>
         </section>
 
-        <section id="instagram" class="svc-instagram">
-          <div class="svc-head"><img src="/icons/instagram.svg" alt="" width="52" height="52"><h2>Instagram</h2></div>
-          <h3>Add it</h3>
-          <p>
-            <a class="btn btn-primary" href="https://claude.ai/customize/connectors?modal=add-custom-connector&amp;connectorName=Instagram&amp;connectorUrl=https%3A%2F%2Finstagram.mcp.devbeni.lol%2Fmcp" target="_blank" rel="noopener noreferrer">Add to Claude</a>
-          </p>
-          <p>In Claude Code, run this, then <code>/mcp</code> and <strong>Authenticate</strong>:</p>
-          <pre><code>claude mcp add --transport http instagram https://instagram.mcp.devbeni.lol/mcp</code></pre>
-          <h3>Sign in</h3>
-          <ol>
-            <li>On the sign-in page, enter your Instagram username and password on the <strong>Password</strong> tab, then press <strong>Sign in</strong>.</li>
-            <li>If Instagram asks for two-factor verification, enter the code from your authenticator app or SMS.</li>
-            <li>Check the picture and name on the page.</li>
-            <li>Press <strong>Allow</strong>.</li>
-          </ol>
-          <p>
-            If password login is refused with a security check (checkpoint), or you prefer not to type your password,
-            open the <strong>Cookies</strong> tab and paste the Cookie header from a signed-in instagram.com tab (it must
-            include <code>sessionid</code>). The server uses Instagram's unofficial web API, so no Meta developer app is
-            needed. You can end the session at any time by signing out of Instagram or changing your password.
-          </p>
-          <h3 id="instagram-limits">Limits</h3>
-          <ul>
-            <li>This uses Instagram's private web API and can break when Instagram changes its endpoints.</li>
-            <li>Instagram rate-limits aggressively (only a handful of reads a minute from one address). Wait a few minutes after HTTP 429 or "Please wait a few minutes".</li>
-            <li>Password logins from Cloudflare's address may hit a security checkpoint; the Cookies tab is the reliable fallback.</li>
-            <li>Writes change your real account. Confirm likes, saves, comments, follows, deletes and messages in the chat.</li>
-          </ul>
-          <div class="callout callout-warn">
-            <p>
-              <strong>Unofficial API.</strong> Automating an Instagram account can violate Instagram's Terms of Service and
-              may get the account restricted. Use it at your own risk and only with accounts and content you have the rights to.
-            </p>
-          </div>
-          <h3 id="instagram-tools">Instagram tools</h3>
-          <p>
-            Read profiles, posts, Reels, stories, feed, search and comments, act as your account with likes, saves,
-            follows and messages, or call any other web endpoint with the escape hatch.
-          </p>
-          <div class="tools">
-            <details>
-              <summary>Profile and discovery <span>4</span></summary>
-              <ul>
-                <li>instagram_get_profile</li>
-                <li>instagram_get_user</li>
-                <li>instagram_search_users</li>
-                <li>instagram_get_hashtag</li>
-              </ul>
-            </details>
-            <details>
-              <summary>Posts, Reels, stories and feed <span>5</span></summary>
-              <ul>
-                <li>instagram_list_user_media</li>
-                <li>instagram_list_user_reels</li>
-                <li>instagram_get_media</li>
-                <li>instagram_get_feed</li>
-                <li>instagram_list_stories</li>
-              </ul>
-            </details>
-            <details>
-              <summary>Reactions, follows and comments <span>8</span></summary>
-              <ul>
-                <li>instagram_like_media</li>
-                <li>instagram_save_media</li>
-                <li>instagram_follow_user</li>
-                <li>instagram_list_followers</li>
-                <li>instagram_list_following</li>
-                <li>instagram_list_comments</li>
-                <li>instagram_post_comment</li>
-                <li>instagram_delete_comment</li>
-              </ul>
-            </details>
-            <details>
-              <summary>Direct messages <span>3</span></summary>
-              <ul>
-                <li>instagram_list_conversations</li>
-                <li>instagram_get_thread</li>
-                <li>instagram_send_message</li>
-              </ul>
-            </details>
-            <details>
-              <summary>Escape hatch <span>1</span></summary>
-              <ul>
-                <li>instagram_api_request</li>
-              </ul>
-            </details>
-          </div>
-        </section>
-
         <section id="authentication">
           <h2>Authentication</h2>
           <p>
@@ -614,18 +506,18 @@
             refused by the other.
           </p>
           <p>
-            TikTok and Instagram access tokens carry the sealed session cookie jar and last up to 30 days. Each request
+            TikTok access tokens carry the sealed session cookie jar and last up to 30 days. Each request
             checks the session with the platform; if it has invalidated the session, the server answers 401, the refresh
-            is rejected and the client signs out, so sign in again in that case. The other two do not expire.
+            is rejected and the client signs out, so sign in again in that case. Discord and UniFi do not expire.
           </p>
           <p>
-            Discord, UniFi, TikTok and Instagram also work in clients without OAuth, which can send the credential themselves. The first one found is used:
+            Discord, UniFi and TikTok also work in clients without OAuth, which can send the credential themselves. The first one found is used:
           </p>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Where</th><th>Discord</th><th>UniFi</th><th>TikTok / Instagram</th></tr></thead>
+              <thead><tr><th>Where</th><th>Discord</th><th>UniFi</th><th>TikTok</th></tr></thead>
               <tbody>
-                <tr><td>Own header</td><td><code>X-Discord-Token: &lt;token&gt;</code></td><td><code>X-API-Key: &lt;key&gt;</code></td><td><code>X-TikTok-Token</code> / <code>X-Instagram-Token</code></td></tr>
+                <tr><td>Own header</td><td><code>X-Discord-Token: &lt;token&gt;</code></td><td><code>X-API-Key: &lt;key&gt;</code></td><td><code>X-TikTok-Token</code></td></tr>
                 <tr><td>Authorization</td><td colspan="3"><code>Authorization: Bearer &lt;credential&gt;</code></td></tr>
                 <tr><td>URL</td><td colspan="3"><code>?token=&lt;credential&gt;</code>, which is recorded in our request logs. Use a header or OAuth instead.</td></tr>
               </tbody>
@@ -633,8 +525,8 @@
           </div>
           <pre><code>claude mcp add --transport http discord https://discord.mcp.devbeni.lol/mcp --header "X-Discord-Token: &lt;YOUR_DISCORD_TOKEN&gt;"</code></pre>
           <p>
-            Access tokens cannot be revoked one by one. To cut access, change your Discord or Instagram password, sign
-            out of TikTok or Instagram, delete the UniFi API key, or rotate <code>TOKEN_KEY</code>.
+            Access tokens cannot be revoked one by one. To cut access, change your Discord password, sign
+            out of TikTok, delete the UniFi API key, or rotate <code>TOKEN_KEY</code>.
           </p>
         </section>
 
@@ -656,7 +548,6 @@
                 <tr><td>GET</td><td><code>/authorize</code></td><td>Sign-in page</td></tr>
                 <tr><td>GET</td><td><code>/tiktok/callback</code></td><td>TikTok sends the browser back here</td></tr>
                 <tr><td>POST</td><td><code>/api/oauth/qr/start</code>, <code>/api/oauth/qr/status</code></td><td>Start and poll a TikTok QR sign-in</td></tr>
-                <tr><td>POST</td><td><code>/api/instagram/login</code></td><td>Instagram username/password sign-in and 2FA step</td></tr>
                 <tr><td>POST</td><td><code>/api/qr/start</code></td><td>Start a Discord QR sign-in</td></tr>
                 <tr><td>GET</td><td><code>/api/qr/status?id=…</code></td><td>Poll it. Shows the account once scanned, and returns the token once</td></tr>
                 <tr><td>POST</td><td><code>/api/qr/cancel?id=…</code></td><td>Cancel it</td></tr>
@@ -683,14 +574,13 @@ npx wrangler login
 npx wrangler secret put TOKEN_KEY   # 32 random bytes, base64
 npx wrangler deploy</code></pre>
           <p>
-            TikTok and Instagram need no app registration, client key or client secret. The server signs TikTok web
-            requests itself (X-Dynosaur / X-Gnarly / X-Bogus) and encrypts Instagram's password envelope in the Worker,
-            using each platform's unofficial web API and the user's own session.
+            TikTok needs no app registration, client key or client secret. The server signs TikTok web
+            requests itself (X-Dynosaur / X-Gnarly / X-Bogus), using the platform's unofficial web API and the user's own session.
           </p>
           <p>
             The Discord limits are in <code>ratelimits</code> in <code>wrangler.jsonc</code>. Set your own domains in
             <code>routes</code> in the same file and in <code>SITE_URL</code> in <code>src/auth.ts</code>. A server gets
-            its own domain when the name starts with <code>discord.</code>, <code>unifi.</code>, <code>tiktok.</code> or <code>instagram.</code>
+            its own domain when the name starts with <code>discord.</code>, <code>unifi.</code> or <code>tiktok.</code>
           </p>
         </section>
 
@@ -699,9 +589,9 @@ npx wrangler deploy</code></pre>
           <ul>
             <li><strong>No database.</strong> No database, KV, R2 or analytics. The only cookie protects a TikTok sign-in and is deleted when it ends.</li>
             <li><strong>Operational logs are on.</strong> Cloudflare request logs record request URLs, so prefer a header or OAuth over <code>?token=</code>. Request bodies and tokens are not logged.</li>
-            <li><strong>Credentials pass through.</strong> Each request's credential is used for that one call to Discord, UniFi, TikTok or Instagram, and removed from error messages. An Instagram password is used once for the login request and never stored.</li>
+            <li><strong>Credentials pass through.</strong> Each request's credential is used for that one call to Discord, UniFi or TikTok, and removed from error messages.</li>
             <li><strong>QR sign-ins live in memory.</strong> The token is handed to your browser once and then cleared.</li>
-            <li><strong>Pictures come from the platform.</strong> The sign-in page loads your profile picture from Discord, TikTok or Instagram.</li>
+            <li><strong>Pictures come from the platform.</strong> The sign-in page loads your profile picture from Discord or TikTok.</li>
           </ul>
           <p>The full text is in the <a href="/privacy/">Privacy Policy</a> and the <a href="/terms/">Terms of Service</a>.</p>
         </section>
@@ -722,17 +612,13 @@ npx wrangler deploy</code></pre>
           <p>The <a href="#discord-limits">limit</a> was reached and Discord never got the call. Wait a minute.</p>
           <h3>Discord rate limit (HTTP 429)</h3>
           <p>Waits of up to 5 seconds are retried for you. Longer ones are returned with <code>retry_after</code>.</p>
-          <h3>Instagram says "Please wait a few minutes" or HTTP 429</h3>
-          <p>Instagram limits reads per address to a handful a minute. Wait a few minutes and try again; the session stays valid.</p>
-          <h3>Instagram password login hits a security check</h3>
-          <p>Instagram may ask for a checkpoint from a new network. Open instagram.com, approve the sign-in there, or use the <strong>Cookies</strong> tab with a signed-in browser tab's Cookie header (must include <code>sessionid</code>).</p>
         </section>
       </main>
     </div>
 
     <footer class="site-footer">
       <div class="container footer-inner">
-        <p>© 2026 devbeni. MIT license. Not affiliated with Discord Inc., Ubiquiti Inc., TikTok or Meta/Instagram.</p>
+        <p>© 2026 devbeni. MIT license. Not affiliated with Discord Inc., Ubiquiti Inc. or TikTok.</p>
         <nav class="footer-nav" aria-label="Footer">
           <a href="/privacy/">Privacy</a>
           <a href="/terms/">Terms</a>

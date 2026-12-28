@@ -7,26 +7,23 @@ Open-source, zero-storage remote MCP servers on Cloudflare Workers, all on one d
 | <img src="public/icons/discord.png" width="48" alt=""> | **Discord** | `https://discord.mcp.devbeni.lol/mcp` | QR code from the Discord app, or a token | 53 |
 | <img src="public/icons/unifi.png" width="48" alt=""> | **UniFi** | `https://unifi.mcp.devbeni.lol/mcp` | API key from UniFi Site Manager | 91 |
 | <img src="public/icons/tiktok.png" width="48" alt=""> | **TikTok** | `https://tiktok.mcp.devbeni.lol/mcp` | QR code from the TikTok app, or cookies | 25 |
-| <img src="public/icons/instagram.png" width="48" alt=""> | **Instagram** | `https://instagram.mcp.devbeni.lol/mcp` | Username and password (with 2FA), or cookies | 21 |
 
 ```bash
 claude mcp add --transport http discord https://discord.mcp.devbeni.lol/mcp
 claude mcp add --transport http unifi https://unifi.mcp.devbeni.lol/mcp
 claude mcp add --transport http tiktok https://tiktok.mcp.devbeni.lol/mcp
-claude mcp add --transport http instagram https://instagram.mcp.devbeni.lol/mcp
 ```
 
 Then run `/mcp` in Claude Code and choose **Authenticate**. Other clients with OAuth support need only the address. Full documentation: https://mcp.devbeni.lol
 
-> **Disclaimer:** not affiliated with Discord Inc., Ubiquiti Inc., TikTok or Meta/Instagram. Automating a Discord user account (a "self-bot") can violate Discord's Terms of Service and may end in a permanent ban. See the [Terms of Service](https://mcp.devbeni.lol/terms/).
+> **Disclaimer:** not affiliated with Discord Inc., Ubiquiti Inc. or TikTok. Automating a Discord user account (a "self-bot") can violate Discord's Terms of Service and may end in a permanent ban. See the [Terms of Service](https://mcp.devbeni.lol/terms/).
 
 ## How it works
 
 ```
-MCP client ──(HTTPS + credential per request)──▶ Worker ─┬─ /discord/mcp ────▶ https://discord.com/api/v10
-                                                         ├─ /unifi/mcp ──────▶ https://api.ui.com
-                                                         ├─ /tiktok/mcp ─────▶ https://www.tiktok.com (unofficial web API)
-                                                         └─ /instagram/mcp ──▶ https://www.instagram.com (unofficial web API)
+MCP client ──(HTTPS + credential per request)──▶ Worker ─┬─ /discord/mcp ──▶ https://discord.com/api/v10
+                                                         ├─ /unifi/mcp ────▶ https://api.ui.com
+                                                         └─ /tiktok/mcp ───▶ https://www.tiktok.com (unofficial web API)
 Sign-in page ◀── token delivered once ── QrSession Durable Object (memory only)
 ```
 
@@ -35,7 +32,7 @@ Sign-in page ◀── token delivered once ── QrSession Durable Object (mem
 | Router | `src/index.ts` |
 | The list of servers and their domains | `src/services.ts` |
 | Turns a server definition into an MCP server | `src/mcp/service.ts` |
-| One folder per server | `src/discord/`, `src/unifi/`, `src/tiktok/`, `src/instagram/` |
+| One folder per server | `src/discord/`, `src/unifi/`, `src/tiktok/` |
 | OAuth, one issuer per server | `src/oauth/*` |
 | Discord QR sign-in | `src/qr/*` |
 | Docs, sign-in page, legal pages, icons | `public/` |
@@ -52,11 +49,11 @@ To prevent spam, each Discord account gets about 60 calls a minute, of which 10 
 
 The first one found is used:
 
-1. `X-Discord-Token: <token>` for Discord, `X-API-Key: <key>` for UniFi, `X-TikTok-Token` / `X-Instagram-Token` for the other two
+1. `X-Discord-Token: <token>` for Discord, `X-API-Key: <key>` for UniFi, `X-TikTok-Token` for TikTok
 2. `Authorization: Bearer <credential>`
 3. `?token=<credential>`, which is recorded in request logs
 
-Access tokens cannot be revoked one by one: change your Discord or Instagram password, sign out of TikTok/Instagram, delete the UniFi API key, or rotate `TOKEN_KEY` (everyone's).
+Access tokens cannot be revoked one by one: change your Discord password, sign out of TikTok, delete the UniFi API key, or rotate `TOKEN_KEY` (everyone's).
 
 ## Self-hosting
 
@@ -80,18 +77,6 @@ Cookie header of a signed-in browser tab. Requests are signed in the Worker with
 
 This is unofficial and can break when TikTok changes its endpoints. Everything goes through the user's account;
 writes (likes, follows, comments, messages, uploads, deletes) should always be confirmed with the user first.
-
-### Instagram
-
-No Meta developer app is needed. The Instagram server uses Instagram's unofficial web API (the endpoints
-instagram.com itself calls) with the user's own session, obtained by username/password login (including a
-two-factor code step) or by pasting the Cookie header of a signed-in browser tab. The password is encrypted in the
-Worker with Instagram's current `#PWD_INSTAGRAM_BROWSER` envelope; it is never stored. If Instagram asks for a
-security checkpoint from Cloudflare's address, the Cookies tab is the reliable fallback.
-
-This is unofficial and can break when Instagram changes its endpoints. Instagram rate-limits reads aggressively
-(roughly a handful a minute from one address); wait a few minutes after HTTP 429. Everything goes through the
-user's account; writes (likes, saves, follows, comments, messages, deletes) should always be confirmed first.
 
 ### Development
 
@@ -140,35 +125,20 @@ npm run typecheck  # tsc --noEmit
 - `tiktok_api_request` is the escape hatch for any other web endpoint. Some writes and DM sending may need TikTok's
   ticket-guard key and can be refused by TikTok; reads work with cookies only.
 
-## Instagram unofficial API notes
-
-- Sign-in is handled on our page through `POST /api/instagram/login`. Password login fetches
-  `https://www.instagram.com/accounts/login/` for the rotating `InstagramPasswordEncryption` key, CSRF token and
-  cookies, then posts the AES-256-GCM / Curve25519 sealed password envelope to
-  `/api/v1/web/accounts/login/ajax/`. A two-factor challenge is returned as a sealed short-lived state and continued
-  with `/api/v1/web/accounts/login/ajax/two_factor/`. Cookies must include `sessionid`.
-- The resulting session cookie jar is sealed into the MCP access token (zero server storage); each request and
-  refresh probes `/api/v1/accounts/current_user/?edit=true`.
-- Web API requests use the browser User-Agent plus `X-IG-App-ID: 936619743392459`, `X-ASBD-ID: 129477`,
-  `X-CSRFToken` and `X-IG-WWW-Claim: 0`; `instagram_api_request` can also target `i.instagram.com` with the
-  Android app id for mobile endpoints.
-- `instagram_api_request` is the escape hatch for any other web endpoint. Some writes or DM calls may be refused by
-  Instagram when it asks for extra checkpoints, rate limits or Bloks challenges.
-
 ## Privacy & security
 
 - **No database:** no D1, KV, R2, `localStorage`, `sessionStorage` or analytics. Cloudflare Workers Logs (invocation logs) are on and record request metadata, including the URL.
 - **Token handling:** tokens are read per request, used only for that API call, never written to storage, never emitted to the console by the app, and redacted (`***`) from error messages. The `?token=` URL form does appear in request logs — prefer a header or OAuth.
-- **Headers:** strict Content-Security-Policy (no inline scripts/styles, no third-party origins except the CDNs of Discord, TikTok and Instagram for the avatar), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` on MCP/API responses, and `Permissions-Policy` disabling camera, microphone and geolocation.
+- **Headers:** strict Content-Security-Policy (no inline scripts/styles, no third-party origins except the CDNs of Discord and TikTok for the avatar), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` on MCP/API responses, and `Permissions-Policy` disabling camera, microphone and geolocation.
 - **CORS:** browser origins for `/mcp` are restricted to `mcp.devbeni.lol`, the servers' own domains, `localhost` and `127.0.0.1`; non-browser MCP clients are unaffected.
 - **Ephemeral QR session:** random unguessable session ID, one-time RSA key pair, single token delivery, no Durable Object storage writes.
 - **Hosting reality:** Cloudflare and Discord process standard network metadata as any host and API provider does, under their own policies. See the [Privacy Policy](https://mcp.devbeni.lol/privacy/) for the full explanation.
 
 ## Legal
 
-- [Terms of Service](https://mcp.devbeni.lol/terms/) — acceptable use, Discord/Instagram automation risk, warranties, liability.
+- [Terms of Service](https://mcp.devbeni.lol/terms/) — acceptable use, Discord/TikTok automation risk, warranties, liability.
 - [Privacy Policy](https://mcp.devbeni.lol/privacy/) — what is processed in memory, what is never collected, third parties, your rights.
 
 ## License
 
-[MIT](./LICENSE) © 2026 devbeni. Not affiliated with Discord Inc., Ubiquiti Inc., TikTok or Meta/Instagram.
+[MIT](./LICENSE) © 2026 devbeni. Not affiliated with Discord Inc., Ubiquiti Inc. or TikTok.

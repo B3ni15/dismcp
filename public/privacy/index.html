@@ -118,19 +118,6 @@
             through memory for that single request and are not recorded.
           </p>
 
-          <h3 id="instagram">Instagram sign-in</h3>
-          <p>
-            For the Instagram server you can sign in with your Instagram username and password on our sign-in page, or by
-            pasting the Cookie header of a signed-in instagram.com tab. The password is sent once, encrypted in the
-            Worker with Instagram's current browser envelope, to <code>www.instagram.com</code> and is never stored or
-            logged. If Instagram asks for two-factor verification, the code and a short-lived sealed login state are used
-            for that step only. The sign-in page loads your profile picture from Instagram's CDN, so Meta sees your IP
-            address. The resulting Instagram session cookies are returned to your MCP client encrypted and are not
-            stored by us; they are sent only to Instagram. Your profile, posts, Reels, stories, messages, comments and
-            other Instagram data pass through memory for a single request. You can end the session at any time by
-            signing out of Instagram or changing your password.
-          </p>
-
           <h3 id="tiktok">TikTok sign-in</h3>
           <p>
             For the TikTok server you sign in with a QR code in the TikTok app, or by pasting the Cookie header of a
@@ -187,8 +174,8 @@
             The login page is served by Cloudflare Workers Static Assets. It sets no cookies except the one described under
             <a href="#tiktok">TikTok sign-in</a>, does not use
             <code>localStorage</code> or <code>sessionStorage</code>, and does not load analytics or pixels. To show
-            you which account you are signing in with, it loads that account's avatar from the CDN of Discord, TikTok or
-            Instagram (<code>cdn.discordapp.com</code>, a <code>tiktokcdn</code> domain or a <code>cdninstagram</code>/<code>fbcdn</code> domain), so that company sees your IP address. If Discord requires a CAPTCHA to finish
+            you which account you are signing in with, it loads that account's avatar from the CDN of Discord or
+            TikTok (<code>cdn.discordapp.com</code> or a <code>tiktokcdn</code> domain), so that company sees your IP address. If Discord requires a CAPTCHA to finish
             QR sign-in, the page loads hCaptcha's script and widget so you can solve it; hCaptcha then receives your IP
             address, browser data and your CAPTCHA answer. Your token stays in the page's memory while the tab is open
             until you press Allow or close it.
@@ -208,11 +195,11 @@
         <section id="what-we-do-not-collect">
           <h2>3. What we never collect</h2>
           <ul>
-            <li>No dismcp accounts, usernames, email addresses or stored passwords (an Instagram password is sent once to Instagram for the login request and never stored).</li>
+            <li>No dismcp accounts, usernames, email addresses or stored passwords.</li>
             <li>No tracking cookies, device fingerprints, advertising identifiers or cross-site tracking.</li>
             <li>No analytics, telemetry, heatmaps, session replay or A/B testing.</li>
-            <li>No IP-based profiles, and no logging of request bodies, Discord, UniFi, TikTok or Instagram payloads, tokens, passwords or headers. (Request URLs are recorded in operational logs; see <a href="#logs">section 2.5</a>.)</li>
-            <li>No stored copies of your Discord, TikTok or Instagram messages, channels, servers, members, friends, posts, relationships or profile.</li>
+            <li>No IP-based profiles, and no logging of request bodies, Discord, UniFi or TikTok payloads, tokens or headers. (Request URLs are recorded in operational logs; see <a href="#logs">section 2.5</a>.)</li>
+            <li>No stored copies of your Discord or TikTok messages, channels, servers, members, friends, posts, relationships or profile.</li>
             <li>No sale, rental or sharing of personal data for marketing or any other purpose. We do not hold any.</li>
           </ul>
           <p>
@@ -256,10 +243,6 @@
             <li>
               <strong>TikTok</strong> receives your sign-in and the API calls the TikTok server makes for you, under
               <a href="https://www.tiktok.com/legal/privacy-policy-eea" target="_blank" rel="noopener noreferrer">TikTok's Privacy Policy</a>.
-            </li>
-            <li>
-              <strong>Meta/Instagram</strong> receives your sign-in, password and the API calls the Instagram server makes
-              for you, under <a href="https://privacycenter.instagram.com/policy/" target="_blank" rel="noopener noreferrer">Instagram's Privacy Policy</a>.
             </li>
             <li>
               <strong>GitHub, Inc.</strong> hosts the dismcp source code, documentation and issue tracker. Visiting
@@ -308,7 +291,7 @@
           <p>We design the service to minimise risk by holding as little as possible:</p>
           <ul>
             <li>all traffic is served over HTTPS/TLS;</li>
-            <li>strict Content-Security-Policy on HTML pages (no third-party origins except the CDNs of Discord, TikTok and Instagram for the avatar and hCaptcha when a CAPTCHA is required), <code>X-Frame-Options: DENY</code>, <code>Referrer-Policy: no-referrer</code> and <code>X-Content-Type-Options: nosniff</code>;</li>
+            <li>strict Content-Security-Policy on HTML pages (no third-party origins except the CDNs of Discord and TikTok for the avatar and hCaptcha when a CAPTCHA is required), <code>X-Frame-Options: DENY</code>, <code>Referrer-Policy: no-referrer</code> and <code>X-Content-Type-Options: nosniff</code>;</li>
             <li><code>Cache-Control: no-store</code> on MCP and API responses, including the one-time token delivery;</li>
             <li>tokens are held in memory only, redacted from error messages and never committed to storage;</li>
             <li>QR login uses a fresh RSA-OAEP key pair per session and an unguessable random session ID, and delivers the token once;</li>
@@ -391,7 +374,7 @@
 
     <footer class="site-footer">
       <div class="container footer-inner">
-        <p>© 2026 devbeni. MIT license. Not affiliated with Discord Inc., Ubiquiti Inc., TikTok or Meta/Instagram.</p>
+        <p>© 2026 devbeni. MIT license. Not affiliated with Discord Inc., Ubiquiti Inc. or TikTok.</p>
         <nav class="footer-nav" aria-label="Footer">
           <a href="/privacy/">Privacy</a>
           <a href="/terms/">Terms</a>

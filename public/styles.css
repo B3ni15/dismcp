@@ -21,7 +21,6 @@
 .svc-discord { --accent: #9aa3ff; }
 .svc-unifi { --accent: #5cabff; }
 .svc-tiktok { --accent: #ff7f9c; }
-.svc-instagram { --accent: #e1306c; }
 
 /* ---------- Base ---------- */
 
@@ -318,9 +317,6 @@ th { color: var(--muted); font-size: 13.5px; font-weight: 500; }
 .token-toggle:hover { color: var(--ink); }
 #panel-token .btn-block { margin-top: 18px; }
 .form-row { margin-bottom: 16px; }
-#panel-password .btn-block { margin-top: 4px; }
-#panel-password > .hint { margin-top: 14px; }
-#ig-two-factor .hint { margin-bottom: 12px; }
 
 .alert { padding: 12px 14px; border: 1px solid; border-radius: 10px; font-size: 14.5px; line-height: 1.5; }
 .alert-error { border-color: #5a2320; background: #140504; color: var(--err); }

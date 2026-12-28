@@ -1,12 +1,11 @@
 import { DISCORD } from "./discord/service";
-import { INSTAGRAM } from "./instagram/service";
 import type { Service } from "./mcp/service";
 import { TIKTOK } from "./tiktok/service";
 import { UNIFI } from "./unifi/service";
 
-export { DISCORD, INSTAGRAM, TIKTOK, UNIFI };
+export { DISCORD, TIKTOK, UNIFI };
 
-export const SERVICES: Service[] = [DISCORD, UNIFI, TIKTOK, INSTAGRAM];
+export const SERVICES: Service[] = [DISCORD, UNIFI, TIKTOK];
 
 export interface Endpoint {
   path: string;
