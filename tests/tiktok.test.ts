@@ -333,7 +333,7 @@ describe("TikTok sign-in", () => {
       const sendBody = new URLSearchParams(String(sendCall.init.body));
       expect(sendBody.get("action")).toBe("3");
       expect(sendBody.get("passport_ticket")).toBe("pt-1");
-      expect(sendBody.get("pseudo_id")).toBe("PID123");
+      expect(sendBody.get("pseudo_id")).toBe("PID00000000000000000");
 
       const confirmed = new Response(
         JSON.stringify({ message: "success", data: { status: "confirmed", client_secret: clientSecret } }),

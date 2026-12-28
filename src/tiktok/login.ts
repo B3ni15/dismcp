@@ -483,7 +483,8 @@ async function aaasAuthenticate(
 ): Promise<{ ok: boolean; message?: string }> {
   const form = new URLSearchParams();
   form.set("aid", "1459");
-  form.set("pseudo_id", state.verifyPseudoId || "PID00000000000000000");
+  // The web AAAS endpoint expects this fixed placeholder pseudo_id (same as the web login flow).
+  form.set("pseudo_id", "PID00000000000000000");
   form.set("passport_ticket", state.verifyPassportTicket || "");
   form.set("mix_mode", action === "send" ? "0" : "1");
   form.set("fixed_mix_mode", action === "send" ? "0" : "1");
