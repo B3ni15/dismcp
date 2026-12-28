@@ -237,6 +237,34 @@ describe("TikTok sign-in", () => {
       expect(JSON.parse(auth.token).cookies.sessionid).toBe("abc123secret");
     });
 
+    it("follows redirect_url after confirmation to collect the session cookies", async () => {
+      const { data } = await startQr();
+      const redirectUrl = "https://www.tiktok.com/passport/web/redirect_after_confirm/?x=1";
+      answers = [Response.json({ message: "success", data: { status: "confirmed", redirect_url: redirectUrl } })];
+      const hop = new Response(null, {
+        status: 302,
+        headers: { location: "https://www.tiktok.com/passport/web/final" },
+      });
+      hop.headers.append("set-cookie", "sessionid=abc123secret; Path=/; Domain=.tiktok.com");
+      hop.headers.append("set-cookie", "sid_tt=abc123secret; Path=/; Domain=.tiktok.com");
+      const final = new Response("<html>ok</html>", { status: 200, headers: { "content-type": "text/html" } });
+      answers = [Response.json({ message: "success", data: { status: "confirmed", redirect_url: redirectUrl } }), hop, final, accountInfo()];
+      const ready = await status(data.id);
+      expect(ready).toMatchObject({ status: "ready", account: { name: "Beni", detail: "@beni" } });
+      expect(sent.some((entry) => entry.url === redirectUrl)).toBe(true);
+      expect(sent.some((entry) => entry.url === "https://www.tiktok.com/passport/web/final")).toBe(true);
+    });
+
+    it("accepts a sessionid field in the confirmed answer", async () => {
+      const { data } = await startQr();
+      answers = [
+        Response.json({ message: "success", data: { status: "confirmed", sessionid: "abc123secret" } }),
+        accountInfo(),
+      ];
+      const ready = await status(data.id);
+      expect(ready).toMatchObject({ status: "ready", account: { name: "Beni" } });
+    });
+
     it("treats rate-limit answers as pending and refuses an unanswered confirmation", async () => {
       const { data } = await startQr();
       answers = [Response.json({ message: "error", data: { error_code: 7, description: "Too many" } })];

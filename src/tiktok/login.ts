@@ -11,6 +11,7 @@ import {
   fetchAccountInfo,
   fromBase64Url,
   hasLoginCookie,
+  parseCookies,
   parseSession,
   randomDeviceId,
   randomVerifyFp,
@@ -281,7 +282,7 @@ async function followRedirectsForCookies(
   jar: Record<string, string>,
 ): Promise<void> {
   let url = startUrl;
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 6; i++) {
     let response: Response;
     try {
       response = await requestWithJar(
@@ -291,7 +292,7 @@ async function followRedirectsForCookies(
           redirect: "manual",
           headers: {
             "User-Agent": TIKTOK_UA,
-            Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            Accept: "application/json, text/javascript, text/html, */*",
             Referer: LOGIN_PAGE,
             Cookie: cookieHeader(jar),
           },
@@ -302,11 +303,43 @@ async function followRedirectsForCookies(
       return;
     }
     const location = response.headers.get("location");
-    if (!response.ok || response.status < 300 || response.status >= 400 || !location) return;
+    if (response.status < 300 || response.status >= 400 || !location) {
+      await response.body?.cancel().catch(() => {});
+      return;
+    }
+    await response.body?.cancel().catch(() => {});
     try {
       url = new URL(location, url).href;
     } catch {
       return;
+    }
+  }
+}
+
+function hasLoginState(cookies: Record<string, string>): boolean {
+  return Boolean(
+    cookies.sessionid || cookies.sessionid_ss || cookies.sid_tt || cookies.sid_guard,
+  );
+}
+
+/** Some confirmed answers put the session in a field instead of Set-Cookie. */
+function mergeSessionFields(data: Record<string, unknown> | undefined, jar: Record<string, string>): void {
+  if (!data) return;
+  for (const key of ["session_cookie", "cookie"]) {
+    const value = data[key];
+    if (typeof value === "string" && value) {
+      Object.assign(jar, parseCookies(value));
+    }
+  }
+  for (const key of ["sessionid", "session_id"]) {
+    const value = data[key];
+    if (typeof value === "string" && value && !jar.sessionid) jar.sessionid = value;
+  }
+  const auth = data.auth;
+  if (auth && typeof auth === "object") {
+    for (const key of ["sessionid", "session_id"]) {
+      const value = (auth as Record<string, unknown>)[key];
+      if (typeof value === "string" && value && !jar.sessionid) jar.sessionid = value;
     }
   }
 }
@@ -341,17 +374,44 @@ async function checkQrLogin(
       fetchImpl,
       `${QR_API}?${query}`,
       {
+        redirect: "manual",
         headers: qrHeaders(state.cookies.tt_csrf_token || state.csrfToken, state.cookies),
       },
       state.cookies,
     );
+
+    const cookies = { ...state.cookies };
+    absorbSetCookies(response.headers, cookies);
+    const redirectHeader = response.headers.get("location");
+    if (response.status >= 300 && response.status < 400 && redirectHeader) {
+      await response.body?.cancel().catch(() => {});
+      try {
+        await followRedirectsForCookies(fetchImpl, new URL(redirectHeader, QR_API).href, cookies);
+      } catch {
+        // fall through to the session check below
+      }
+      if (!hasLoginState(cookies)) {
+        return {
+          status: "expired",
+          ticket: state.ticket,
+          error: "TikTok confirmed the scan but did not hand over a session. Get a new QR code.",
+        };
+      }
+      return finalizeConfirmed(fetchImpl, state, cookies);
+    }
+
     const body = (await response.json().catch(() => null)) as {
       message?: string;
       data?: {
-        status?: string;
+        status?: string | number;
         error_code?: number;
         description?: string;
         redirect_url?: string;
+        session_cookie?: string;
+        cookie?: string;
+        sessionid?: string;
+        session_id?: string;
+        auth?: Record<string, unknown>;
       };
     } | null;
     if (!body) return null;
@@ -370,49 +430,64 @@ async function checkQrLogin(
       return { status: "expired", ticket: state.ticket, error: description };
     }
 
-    const status = body.data?.status;
-    if (status === "new") return { status: "pending", ticket: state.ticket };
-    if (status === "scanned") return { status: "scanned", ticket: state.ticket };
-    if (status !== "confirmed") return { status: "expired", ticket: state.ticket };
-
-    // The session cookies arrive with the confirmed response (and occasionally after a redirect).
-    const cookies = { ...state.cookies };
-    absorbSetCookies(response.headers, cookies);
-    const redirectUrl = body.data?.redirect_url;
-    if ((!cookies.sessionid && !cookies.sid_tt) && typeof redirectUrl === "string" && URL.canParse(redirectUrl, TIKTOK_ORIGIN)) {
-      await followRedirectsForCookies(fetchImpl, new URL(redirectUrl, TIKTOK_ORIGIN).href, cookies);
+    const rawStatus = body.data?.status;
+    const status = typeof rawStatus === "string" ? rawStatus.toLowerCase() : String(rawStatus ?? "");
+    if (status === "new" || status === "0") return { status: "pending", ticket: state.ticket };
+    if (status === "scanned" || status === "1") return { status: "scanned", ticket: state.ticket };
+    if (status === "expired" || status === "2") return { status: "expired", ticket: state.ticket };
+    if (status !== "confirmed" && status !== "3" && status !== "success") {
+      return { status: "expired", ticket: state.ticket };
     }
-    if (!cookies.sessionid && !cookies.sid_tt && !cookies.sessionid_ss) {
+
+    // The session cookies can arrive with the answer, in the JSON, or after following redirect_url.
+    mergeSessionFields(body.data as Record<string, unknown> | undefined, cookies);
+    const redirectUrl = body.data?.redirect_url;
+    if (!hasLoginState(cookies) && typeof redirectUrl === "string" && redirectUrl.trim()) {
+      try {
+        const target = new URL(redirectUrl, TIKTOK_ORIGIN).href;
+        await followRedirectsForCookies(fetchImpl, target, cookies);
+      } catch {
+        // report below if still no session
+      }
+    }
+    if (!hasLoginState(cookies)) {
       return {
         status: "expired",
         ticket: state.ticket,
         error: "TikTok confirmed the scan but did not hand over a session. Get a new QR code.",
       };
     }
-
-    const account = await fetchAccountInfo(cookies, fetchImpl);
-    const session: TiktokSession = {
-      v: 1,
-      cookies,
-      deviceId: state.deviceId,
-      region: state.region,
-      odinId: state.odinId,
-      csrfToken: cookies.tt_csrf_token || state.csrfToken,
-      abTest: state.abTest,
-      verifyFp: state.verifyFp,
-      username: account?.username || undefined,
-      userId: account?.userId || undefined,
-      displayName: account?.name || undefined,
-      avatar: account?.avatar || undefined,
-    };
-    return {
-      status: "confirmed",
-      ticket: state.ticket,
-      code: toBase64Url(serializeSession(session)),
-    };
+    return finalizeConfirmed(fetchImpl, state, cookies);
   } catch {
     return null;
   }
+}
+
+async function finalizeConfirmed(
+  fetchImpl: typeof fetch,
+  state: QrState,
+  cookies: Record<string, string>,
+): Promise<QrCheck> {
+  const account = await fetchAccountInfo(cookies, fetchImpl);
+  const session: TiktokSession = {
+    v: 1,
+    cookies,
+    deviceId: state.deviceId,
+    region: state.region,
+    odinId: state.odinId,
+    csrfToken: cookies.tt_csrf_token || state.csrfToken,
+    abTest: state.abTest,
+    verifyFp: state.verifyFp,
+    username: account?.username || undefined,
+    userId: account?.userId || undefined,
+    displayName: account?.name || undefined,
+    avatar: account?.avatar || undefined,
+  };
+  return {
+    status: "confirmed",
+    ticket: state.ticket,
+    code: toBase64Url(serializeSession(session)),
+  };
 }
 
 function sessionTokens(credential: string): UpstreamResult {
