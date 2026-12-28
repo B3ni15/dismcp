@@ -52,6 +52,10 @@ interface QrState {
   csrfToken: string;
   abTest?: string;
   expireAt: number;
+  /** Identity verification (error_code 2135) state kept between polls. */
+  verifyPassportTicket?: string;
+  verifyPseudoId?: string;
+  verifyCodeSent?: boolean;
 }
 
 function parseAppContext(html: string): AppContext {
@@ -392,6 +396,136 @@ async function followRedirectsForCookies(
   }
 }
 
+function findNestedString(value: unknown, key: string, depth = 0): string | undefined {
+  if (!value || typeof value !== "object" || depth > 6) return undefined;
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = findNestedString(item, key, depth + 1);
+      if (found) return found;
+    }
+    return undefined;
+  }
+  const record = value as Record<string, unknown>;
+  const direct = record[key];
+  if (typeof direct === "string" && direct.trim()) return direct.trim();
+  for (const nested of Object.values(record)) {
+    const found = findNestedString(nested, key, depth + 1);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+function parseMaybeJson(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  const trimmed = value.trim();
+  if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) return undefined;
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    return undefined;
+  }
+}
+
+interface IdvChallenge {
+  passportTicket: string;
+  pseudoId: string;
+}
+
+/** Reads error_code 2135's passport ticket/pseudo id from the header or body. */
+function extractIdvChallenge(response: Response, data: Record<string, unknown> | undefined): IdvChallenge | null {
+  const header = response.headers.get("x-tt-verify-idv-decision-conf");
+  const sources: unknown[] = [];
+  if (header) {
+    let decoded = header.trim();
+    try {
+      decoded = decodeURIComponent(decoded);
+    } catch {
+      // keep as is
+    }
+    sources.push(parseMaybeJson(decoded), parseMaybeJson(header));
+  }
+  if (data) {
+    sources.push(
+      data,
+      parseMaybeJson(data.verify_center_decision_conf),
+      parseMaybeJson(data.verify_center_secondary_decision_conf),
+      parseMaybeJson(data.verify_idv_decision_conf),
+    );
+  }
+  let passportTicket = "";
+  let pseudoId = "";
+  for (const source of sources) {
+    if (!passportTicket) passportTicket = findNestedString(source, "passport_ticket") ?? "";
+    if (!pseudoId) pseudoId = findNestedString(source, "pseudo_id") ?? "";
+    if (passportTicket && pseudoId) break;
+  }
+  if (!passportTicket && data && typeof data.passport_ticket === "string") {
+    passportTicket = data.passport_ticket;
+  }
+  if (!passportTicket) return null;
+  return { passportTicket, pseudoId: pseudoId || "PID00000000000000000" };
+}
+
+function hexEncodeAscii(text: string): string {
+  let out = "";
+  for (const char of text) {
+    out += char.charCodeAt(0).toString(16).padStart(2, "0");
+  }
+  return out;
+}
+
+/** Calls TikTok's AAAS identity verification endpoint (action 3 = send code, action 4 = submit code). */
+async function aaasAuthenticate(
+  fetchImpl: typeof fetch,
+  state: QrState,
+  action: "send" | "submit",
+  code?: string,
+): Promise<{ ok: boolean; message?: string }> {
+  const form = new URLSearchParams();
+  form.set("aid", "1459");
+  form.set("pseudo_id", state.verifyPseudoId || "PID00000000000000000");
+  form.set("passport_ticket", state.verifyPassportTicket || "");
+  form.set("mix_mode", action === "send" ? "0" : "1");
+  form.set("fixed_mix_mode", action === "send" ? "0" : "1");
+  form.set("challenge_type", "2");
+  form.set("action", action === "send" ? "3" : "4");
+  if (action === "submit") form.set("code", hexEncodeAscii(code ?? ""));
+  try {
+    const response = await requestWithJar(
+      fetchImpl,
+      "https://web-sg.tiktok.com/passport/aaas/authenticate/",
+      {
+        method: "POST",
+        headers: {
+          "User-Agent": TIKTOK_UA,
+          Accept: "application/json, text/plain, */*",
+          "Accept-Language": "en-US,en;q=0.9",
+          "Content-Type": "application/x-www-form-urlencoded",
+          Referer: LOGIN_PAGE,
+          Origin: TIKTOK_ORIGIN,
+          "x-tt-passport-csrf-token": state.cookies.tt_csrf_token || state.csrfToken || "",
+          Cookie: cookieHeader(state.cookies),
+        },
+        body: form.toString(),
+      },
+      state.cookies,
+    );
+    const body = (await response.json().catch(() => null)) as {
+      message?: string;
+      data?: { description?: string; error_code?: number };
+    } | null;
+    if (!response.ok) return { ok: false, message: `TikTok answered HTTP ${response.status}.` };
+    if (!body) return { ok: false, message: "TikTok returned an unexpected answer." };
+    if (body.message === "success") return { ok: true };
+    return {
+      ok: false,
+      message: body.data?.description || (body.message === "error" ? `TikTok error ${body.data?.error_code ?? "unknown"}` : undefined),
+    };
+  } catch {
+    return { ok: false, message: "Could not reach TikTok." };
+  }
+}
+
 function hasLoginState(cookies: Record<string, string>): boolean {
   return Boolean(
     cookies.sessionid || cookies.sessionid_ss || cookies.sid_tt || cookies.sid_guard,
@@ -425,6 +559,7 @@ function mergeSessionFields(data: Record<string, unknown> | undefined, jar: Reco
 async function checkQrLogin(
   token: string,
   fetchImpl: typeof fetch,
+  submittedCode?: string,
 ): Promise<QrCheck | null> {
   let state: QrState;
   try {
@@ -439,8 +574,48 @@ async function checkQrLogin(
   if (state.expireAt && state.expireAt < Date.now()) {
     return { status: "expired", ticket: state.ticket };
   }
+  const stateToken = () => toBase64Url(JSON.stringify(state));
 
   try {
+    // Identity verification was requested after the scan: send or submit the code.
+    if (state.verifyPassportTicket) {
+      if (!state.verifyCodeSent) {
+        const sent = await aaasAuthenticate(fetchImpl, state, "send");
+        if (!sent.ok) {
+          return {
+            status: "verify",
+            ticket: state.ticket,
+            message: "TikTok wants to verify it's you, but sending the verification code failed.",
+            error: sent.message || "TikTok did not send the code.",
+            nextToken: stateToken(),
+          };
+        }
+        state.verifyCodeSent = true;
+      }
+      const code = submittedCode?.trim() || "";
+      if (!code) {
+        return {
+          status: "verify",
+          ticket: state.ticket,
+          message: "TikTok asked to verify it's you. Enter the code TikTok sent to your email or phone.",
+          nextToken: stateToken(),
+        };
+      }
+      const verified = await aaasAuthenticate(fetchImpl, state, "submit", code);
+      if (!verified.ok) {
+        return {
+          status: "verify",
+          ticket: state.ticket,
+          message: "That code was not accepted. Check it and try again.",
+          error: verified.message || "TikTok rejected the verification code.",
+          nextToken: stateToken(),
+        };
+      }
+      delete state.verifyPassportTicket;
+      delete state.verifyPseudoId;
+      delete state.verifyCodeSent;
+    }
+
     const query = signedLoginQuery(
       accountSdkPairs(state, [
         ["next", encodeURIComponent(TIKTOK_ORIGIN)],
@@ -499,10 +674,34 @@ async function checkQrLogin(
       const errorCode = body.data?.error_code;
       if (errorCode === 7) return { status: "pending", ticket: state.ticket };
       if (errorCode === 2135) {
+        const dataRecord = (body.data ?? {}) as Record<string, unknown>;
+        const challenge = extractIdvChallenge(response, dataRecord);
+        if (!challenge) {
+          return {
+            status: "expired",
+            ticket: state.ticket,
+            error: "TikTok asked for identity verification but did not provide a verification ticket. Sign in with cookies instead.",
+          };
+        }
+        state.verifyPassportTicket = challenge.passportTicket;
+        state.verifyPseudoId = challenge.pseudoId;
+        state.verifyCodeSent = false;
+        const sent = await aaasAuthenticate(fetchImpl, state, "send");
+        if (!sent.ok) {
+          return {
+            status: "verify",
+            ticket: state.ticket,
+            message: "TikTok wants to verify it's you, but sending the verification code failed.",
+            error: sent.message || "TikTok did not send the code.",
+            nextToken: stateToken(),
+          };
+        }
+        state.verifyCodeSent = true;
         return {
-          status: "expired",
+          status: "verify",
           ticket: state.ticket,
-          error: "TikTok asked for identity verification (2FA). Sign in again with cookies instead.",
+          message: "TikTok asked to verify it's you. We sent a code to your email or phone. Enter it below.",
+          nextToken: stateToken(),
         };
       }
       const description = body.data?.description || `TikTok answered error ${errorCode ?? "unknown"}.`;
@@ -614,7 +813,7 @@ export const TIKTOK_LOGIN: Upstream = {
 
   qr: {
     start: (_env, ticket, fetchImpl) => startQrLogin(ticket, fetchImpl),
-    check: (_env, token, fetchImpl) => checkQrLogin(token, fetchImpl),
+    check: (_env, token, fetchImpl, code) => checkQrLogin(token, fetchImpl, code),
     account: (accessToken, fetchImpl) => accountFromCredential(accessToken, fetchImpl),
   },
 };

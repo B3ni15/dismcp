@@ -28,6 +28,11 @@
   var qrCaptchaError = $("qr-captcha-error");
   var qrCancelBtn = $("qr-cancel");
   var qrRestartBtn = $("qr-restart");
+  var qrVerify = $("qr-verify");
+  var qrVerifyText = $("qr-verify-text");
+  var qrVerifyInput = $("qr-verify-code");
+  var qrVerifySubmit = $("qr-verify-submit");
+  var qrVerifyError = $("qr-verify-error");
 
   var tokenInput = $("token-input");
   var tokenToggle = $("token-toggle");
@@ -192,10 +197,11 @@
     return service === "tiktok" ? postJson("/api/oauth/qr/start", signInRequest()) : fetch("/api/qr/start", { method: "POST" });
   }
 
-  function requestQrStatus(id) {
-    return service === "tiktok"
-      ? postJson("/api/oauth/qr/status", { service: service, id: id })
-      : fetch("/api/qr/status?id=" + encodeURIComponent(id), { cache: "no-store" });
+  function requestQrStatus(id, code) {
+    if (service !== "tiktok") return fetch("/api/qr/status?id=" + encodeURIComponent(id), { cache: "no-store" });
+    var body = { service: service, id: id };
+    if (typeof code === "string" && code) body.code = code;
+    return postJson("/api/oauth/qr/status", body);
   }
 
   function requestQrCancel(id) {
@@ -240,12 +246,100 @@
 
   function showQrIdle() {
     clearCaptchaWidget();
+    hideQrVerify();
     qrActive.hidden = true;
     qrIdle.hidden = false;
     qrImage.removeAttribute("src");
     showPreview(null);
     qrRestartBtn.hidden = true;
     qrCancelBtn.hidden = false;
+  }
+
+  function hideQrVerify() {
+    if (!qrVerify) return;
+    qrVerify.hidden = true;
+    qrVerifyError.hidden = true;
+    qrVerifyError.textContent = "";
+    qrVerifyInput.value = "";
+    qrVerifyInput.disabled = false;
+    qrVerifySubmit.disabled = false;
+  }
+
+  function showQrVerifyError(message) {
+    qrVerifyError.textContent = message || "Something went wrong.";
+    qrVerifyError.hidden = false;
+  }
+
+  function showQrVerifyPanel(message, error) {
+    qrActive.hidden = false;
+    qrIdle.hidden = true;
+    $("qr-frame").hidden = true;
+    $("qr-hint").hidden = true;
+    $("qr-preview").hidden = true;
+    clearCaptchaWidget();
+    qrVerify.hidden = false;
+    qrRestartBtn.hidden = true;
+    qrCancelBtn.hidden = false;
+    qrVerifyText.textContent = message || "TikTok asked to verify it's you. Enter the code TikTok sent.";
+    qrVerifyInput.disabled = false;
+    qrVerifySubmit.disabled = false;
+    if (error) showQrVerifyError(error);
+    else {
+      qrVerifyError.hidden = true;
+      qrVerifyError.textContent = "";
+    }
+    setQrStatus("TikTok asked to verify it's you.", null);
+    try {
+      qrVerifyInput.focus();
+    } catch (_error) {
+      // ignore
+    }
+  }
+
+  async function submitQrVerify() {
+    if (!qrId) return;
+    var code = qrVerifyInput.value.trim();
+    if (!code) {
+      showQrVerifyError("Enter the verification code first.");
+      qrVerifyInput.focus();
+      return;
+    }
+    qrVerifyInput.disabled = true;
+    qrVerifySubmit.disabled = true;
+    qrVerifyError.hidden = true;
+    setQrStatus("Checking your verification code…", null);
+    stopPolling();
+    var gen = pollGen;
+    var id = qrId;
+    try {
+      var res = await requestQrStatus(id, code);
+      var data = null;
+      try {
+        data = await res.json();
+      } catch (_error) {
+        data = null;
+      }
+      if (gen !== pollGen || qrId !== id) return;
+      if (!res.ok || !data) {
+        qrVerifyInput.disabled = false;
+        qrVerifySubmit.disabled = false;
+        showQrVerifyError((data && data.error) || "Could not check the code. Try again.");
+        setQrStatus("Could not check the verification code.", "error");
+        return;
+      }
+      if (data.status === "verify") {
+        handleQrSnapshot(data, gen);
+        return;
+      }
+      hideQrVerify();
+      handleQrSnapshot(data, gen);
+    } catch (_error) {
+      if (gen !== pollGen || qrId !== id) return;
+      qrVerifyInput.disabled = false;
+      qrVerifySubmit.disabled = false;
+      showQrVerifyError("Network error while checking the code. Try again.");
+      setQrStatus("Network error while checking the code.", "error");
+    }
   }
 
   /** Once scanned, the account takes the place of the code. */
@@ -452,10 +546,18 @@
   function handleQrSnapshot(data, gen) {
     if (gen !== pollGen) return;
     var status = data.status;
+    if (typeof data.id === "string" && data.id) qrId = data.id;
+
+    if (status === "verify") {
+      stopPolling();
+      showQrVerifyPanel(data.message, data.error);
+      return;
+    }
 
     if (status === "ready") {
       stopPolling();
       qrId = null;
+      hideQrVerify();
       clearCaptchaWidget();
       qrRestartBtn.hidden = true;
       qrCancelBtn.hidden = false;
@@ -480,6 +582,7 @@
 
     if (status === "pending" || status === "scanned" || status === "starting") {
       if (!qrCaptcha.hidden) clearCaptchaWidget();
+      hideQrVerify();
       showQrActive();
       renderQrImage(data.qr_svg);
       qrRestartBtn.hidden = true;
@@ -507,6 +610,7 @@
     // Terminal: expired, cancelled or error.
     stopPolling();
     qrId = null;
+    hideQrVerify();
     clearCaptchaWidget();
     var fallback =
       status === "expired"
@@ -545,10 +649,22 @@
     }
   }
 
+  qrVerifySubmit.addEventListener("click", function () {
+    void submitQrVerify();
+  });
+
+  qrVerifyInput.addEventListener("keydown", function (event) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      void submitQrVerify();
+    }
+  });
+
   async function startQr() {
     stopPolling();
     clearError();
     setTab("qr");
+    hideQrVerify();
     qrId = null;
     qrStartBtn.disabled = true;
     qrStartBtn.textContent = "Connecting to " + title + "…";

@@ -198,8 +198,10 @@ describe("TikTok sign-in", () => {
       const data = (await response.json()) as Record<string, any>;
       return { clientId, response, data };
     }
-    const status = async (id: string) =>
-      (await (await call("/api/oauth/qr/status", json({ service: "tiktok", id }))).json()) as Record<string, any>;
+    const status = async (id: string, code?: string) =>
+      (await (
+        await call("/api/oauth/qr/status", json({ service: "tiktok", id, ...(code ? { code } : {}) }))
+      ).json()) as Record<string, any>;
 
     it("starts a signed TikTok QR session without any app key", async () => {
       const { response, data } = await startQr();
@@ -314,6 +316,57 @@ describe("TikTok sign-in", () => {
       const rejected = await status(data.id);
       expect(rejected.status).toBe("expired");
       expect(rejected.error).toContain("could not be verified");
+    });
+
+    it("handles TikTok identity verification (2135) with a code step", async () => {
+      const { data } = await startQr();
+      const { clientSecret } = await stateOf(data.id);
+      const idv = Response.json(
+        { message: "error", data: { error_code: 2135, description: "Verify it's you" } },
+        { headers: { "x-tt-verify-idv-decision-conf": JSON.stringify({ passport_ticket: "pt-1", extra: [{ pseudo_id: "PID123" }] }) } },
+      );
+      answers = [idv, Response.json({ message: "success" })];
+      const first = await status(data.id);
+      expect(first).toMatchObject({ status: "verify", id: expect.any(String) });
+      expect(first.message).toContain("code");
+      const sendCall = sent.filter((entry) => entry.url.includes("/passport/aaas/authenticate/")).at(-1)!;
+      const sendBody = new URLSearchParams(String(sendCall.init.body));
+      expect(sendBody.get("action")).toBe("3");
+      expect(sendBody.get("passport_ticket")).toBe("pt-1");
+      expect(sendBody.get("pseudo_id")).toBe("PID123");
+
+      const confirmed = new Response(
+        JSON.stringify({ message: "success", data: { status: "confirmed", client_secret: clientSecret } }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+      confirmed.headers.append("set-cookie", "sessionid=abc123secret; Path=/; Domain=.tiktok.com");
+      confirmed.headers.append("set-cookie", "sid_tt=abc123secret; Path=/; Domain=.tiktok.com");
+      answers = [
+        Response.json({ message: "success" }),
+        confirmed,
+        accountInfo(),
+      ];
+      const verified = (await (
+        await call("/api/oauth/qr/status", json({ service: "tiktok", id: first.id, code: "123456" }))
+      ).json()) as Record<string, any>;
+      expect(verified).toMatchObject({ status: "ready", account: { name: "Beni", detail: "@beni" } });
+      const submitCall = sent.filter((entry) => entry.url.includes("/passport/aaas/authenticate/")).at(-1)!;
+      const submitBody = new URLSearchParams(String(submitCall.init.body));
+      expect(submitBody.get("action")).toBe("4");
+      expect(submitBody.get("code")).toBe("313233343536");
+    });
+
+    it("keeps the verification step when the code is wrong", async () => {
+      const { data } = await startQr();
+      const idv = Response.json(
+        { message: "error", data: { error_code: 2135 } },
+        { headers: { "x-tt-verify-idv-decision-conf": JSON.stringify({ passport_ticket: "pt-1" }) } },
+      );
+      answers = [idv, Response.json({ message: "success" })];
+      const first = await status(data.id);
+      answers = [Response.json({ message: "error", data: { description: "Wrong code" } })];
+      const retry = await status(first.id, "000000");
+      expect(retry).toMatchObject({ status: "verify", message: expect.stringContaining("not accepted") });
     });
 
     it("treats rate-limit answers as pending and refuses an unanswered confirmation", async () => {

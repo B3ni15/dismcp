@@ -226,7 +226,7 @@ async function startQr(request: Request, key: string, { env, fetchImpl }: Contex
 }
 
 async function checkQr(request: Request, key: string, { env, fetchImpl }: Context): Promise<Response> {
-  const parsed = await readJsonBody<{ service?: unknown; id?: unknown }>(request);
+  const parsed = await readJsonBody<{ service?: unknown; id?: unknown; code?: unknown }>(request);
   if (!parsed.ok) return parsed.response;
   const service = SERVICES.find((entry) => entry.id === parsed.body?.service);
   const qr = service?.upstream?.qr;
@@ -235,21 +235,34 @@ async function checkQr(request: Request, key: string, { env, fetchImpl }: Contex
   const pending = await unseal<PendingSignIn>(key, servicePurpose("qr", service.id), id);
   if (!pending?.q) return jsonResponse({ error: "Invalid sign-in." }, 400);
   if (pending.e < Date.now()) return jsonResponse({ status: "expired" });
+  const code = typeof parsed.body.code === "string" ? parsed.body.code.trim().slice(0, 32) : undefined;
 
-  const check = await qr.check(env, pending.q, fetchImpl);
-  if (!check || check.status === "pending") return jsonResponse({ status: "pending" });
-  if (check.status === "expired") {
-    return jsonResponse({ status: "expired", ...(check.error ? { error: check.error } : {}) });
+  const check = await qr.check(env, pending.q, fetchImpl, code || undefined);
+  const nextId = check?.nextToken
+    ? await seal(key, servicePurpose("qr", service.id), { ...pending, q: check.nextToken })
+    : undefined;
+  const reply = (body: Record<string, unknown>) => jsonResponse(nextId ? { ...body, id: nextId } : body);
+
+  if (!check || check.status === "pending") return reply({ status: "pending" });
+  if (check.status === "verify") {
+    return reply({
+      status: "verify",
+      message: check.message ?? "TikTok asked to verify it's you. Enter the code TikTok sent.",
+      ...(check.error ? { error: check.error } : {}),
+    });
   }
-  if (check.ticket !== pending.n) return jsonResponse({ status: "error", error: "The answer could not be verified. Get a new QR code." });
-  if (check.status === "scanned") return jsonResponse({ status: "scanned" });
+  if (check.status === "expired") {
+    return reply({ status: "expired", ...(check.error ? { error: check.error } : {}) });
+  }
+  if (check.ticket !== pending.n) return reply({ status: "error", error: "The answer could not be verified. Get a new QR code." });
+  if (check.status === "scanned") return reply({ status: "scanned" });
 
   const redirectUri = check.redirectUri ?? callbackUrl(request, service);
   const result = await service.upstream.exchange(env, check.code!, redirectUri, fetchImpl);
   if (!result.ok) {
-    return jsonResponse({ status: "error", error: `${service.title} did not finish the sign-in. Get a new QR code.` });
+    return reply({ status: "error", error: `${service.title} did not finish the sign-in. Get a new QR code.` });
   }
-  return jsonResponse({
+  return reply({
     status: "ready",
     account: await qr.account(result.tokens.access, fetchImpl),
     redirect_to: await clientRedirect(key, service, upstreamCode(pending, result.tokens, QR_CODE_TTL_MS), pending.s),

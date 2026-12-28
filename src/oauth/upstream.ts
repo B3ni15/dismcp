@@ -18,13 +18,17 @@ export interface UpstreamAccount {
 }
 
 export interface QrCheck {
-  status: "pending" | "scanned" | "confirmed" | "expired";
+  status: "pending" | "scanned" | "confirmed" | "expired" | "verify";
   /** The ticket we put in the code, echoed by the platform once it is scanned. */
   ticket: string;
   code?: string;
   redirectUri?: string;
   /** Human-readable reason when the platform refused the sign-in. */
   error?: string;
+  /** Updated platform QR session state for the next call (sealed again by the OAuth server). */
+  nextToken?: string;
+  /** Human-readable instruction for the verification step. */
+  message?: string;
 }
 
 /** Sign-in by scanning a code with the platform's phone app. */
@@ -32,7 +36,7 @@ export interface UpstreamQr {
   /** Null when the operator has not configured the app or the platform refused. */
   start(env: Partial<Env>, ticket: string, fetchImpl: typeof fetch): Promise<{ content: string; token: string } | null>;
   /** Null when the platform could not be reached; asking again is fine. */
-  check(env: Partial<Env>, token: string, fetchImpl: typeof fetch): Promise<QrCheck | null>;
+  check(env: Partial<Env>, token: string, fetchImpl: typeof fetch, code?: string): Promise<QrCheck | null>;
   account(accessToken: string, fetchImpl: typeof fetch): Promise<UpstreamAccount>;
 }
 

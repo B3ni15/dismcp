@@ -73,6 +73,14 @@
                 <p class="hint" id="qr-hint">
                   In the Discord app, open <strong>Settings → Scan QR Code</strong>, scan the code, then confirm on your phone.
                 </p>
+                <div id="qr-verify" hidden>
+                  <p class="hint" id="qr-verify-text"></p>
+                  <div class="token-field">
+                    <input id="qr-verify-code" type="text" inputmode="numeric" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" placeholder="Verification code" aria-label="Verification code">
+                    <button class="token-toggle" id="qr-verify-submit" type="button">Verify</button>
+                  </div>
+                  <p class="qr-status is-error" id="qr-verify-error" role="alert" hidden></p>
+                </div>
                 <div class="qr-actions">
                   <button id="qr-cancel" class="btn btn-secondary" type="button">Cancel</button>
                   <button id="qr-restart" class="btn btn-primary" type="button" hidden>New QR code</button>
