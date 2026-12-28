@@ -31,6 +31,8 @@ export interface TiktokSession {
   avatar?: string;
   secUid?: string;
   ticketGuard?: TiktokTicketGuard;
+  /** Region-specific direct-message API origin from the page's `api-domains` config. */
+  imApi?: string;
 }
 
 export interface TiktokAccountInfo extends UpstreamAccount {
@@ -56,6 +58,26 @@ export function cookieHeader(cookies: Record<string, string>): string {
   return Object.entries(cookies)
     .map(([name, value]) => `${name}=${value}`)
     .join("; ");
+}
+
+/** Reads the region-specific IM API origin from TikTok's `api-domains` script. */
+export function parseImApi(html: string): string | null {
+  const match = /<script[^>]+id=["']api-domains["'][^>]*>([\s\S]*?)<\/script>/i.exec(html);
+  if (!match?.[1]) return null;
+  try {
+    const config = JSON.parse(match[1]) as { imApi?: unknown };
+    if (typeof config.imApi !== "string") return null;
+    const url = new URL(config.imApi);
+    if (
+      url.protocol !== "https:" ||
+      (url.hostname !== "tiktok.com" && !url.hostname.endsWith(".tiktok.com"))
+    ) {
+      return null;
+    }
+    return url.origin;
+  } catch {
+    return null;
+  }
 }
 
 export function setCookieHeaders(headers: Headers): string[] {
@@ -132,6 +154,7 @@ export function parseSession(credential: string): TiktokSession {
             parsed.ticketGuard && typeof parsed.ticketGuard === "object"
               ? parsed.ticketGuard
               : undefined,
+          imApi: typeof parsed.imApi === "string" ? parsed.imApi : undefined,
         };
       }
     } catch {

@@ -15,6 +15,7 @@ import {
   errorText,
   fetchAccountInfo,
   hasLoginCookie,
+  parseImApi,
   parseSession,
   randomVerifyFp,
   serializeSession,
@@ -134,6 +135,7 @@ export class TiktokClient {
   private readonly fetchImpl: typeof fetch;
   private readonly secrets: string[];
   private contextLoaded = false;
+  private imApiLoaded = false;
 
   constructor(
     private readonly credential: string,
@@ -178,11 +180,14 @@ export class TiktokClient {
       });
       absorbSetCookies(response.headers, this.session.cookies);
       if (!response.ok) return;
-      const parsed = parseRehydration(await response.text());
+      const html = await response.text();
+      const parsed = parseRehydration(html);
       const scope = parsed?.__DEFAULT_SCOPE__ as Record<string, unknown> | undefined;
       const context = scope?.["webapp.app-context"] as Record<string, unknown> | undefined;
-      if (!context) return;
       const text = (value: unknown) => (typeof value === "string" && value ? value : undefined);
+      this.session.imApi = parseImApi(html) ?? this.session.imApi;
+      this.imApiLoaded = true;
+      if (!context) return;
       this.session.deviceId = text(context.wid) ?? this.session.deviceId;
       this.session.region = text(context.region) ?? this.session.region;
       this.session.odinId = text(context.odinId) ?? this.session.odinId;
@@ -192,6 +197,28 @@ export class TiktokClient {
       this.session.abTest = text(ab?.versionName) ?? this.session.abTest;
     } catch {
       // keep the session usable with whatever hints it already has
+    }
+  }
+
+  /** Resolves the region's IM API host from TikTok's `api-domains` page config. */
+  private async ensureImApi(): Promise<void> {
+    if (this.imApiLoaded || this.session.imApi) return;
+    this.imApiLoaded = true;
+    try {
+      const response = await this.fetchImpl(`${TIKTOK_ORIGIN}/explore`, {
+        headers: {
+          "User-Agent": TIKTOK_UA,
+          Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+          "Accept-Language": "en-US,en;q=0.9",
+          ...(Object.keys(this.session.cookies).length ? { Cookie: cookieHeader(this.session.cookies) } : {}),
+        },
+        signal: AbortSignal.timeout(15_000),
+      });
+      absorbSetCookies(response.headers, this.session.cookies);
+      if (!response.ok) return;
+      this.session.imApi = parseImApi(await response.text()) ?? this.session.imApi;
+    } catch {
+      // fall back to the default IM host
     }
   }
 
@@ -1090,6 +1117,7 @@ export class TiktokClient {
 
   private async dm(): Promise<{ ok: true; dm: TiktokDm } | { ok: false; result: ToolResult }> {
     await this.ensureContext();
+    await this.ensureImApi();
     const identity = await this.ensureIdentity();
     const ownId = identity?.userId || this.session.userId;
     if (!identity && !ownId) {
@@ -1114,43 +1142,7 @@ export class TiktokClient {
     try {
       return { ok: true, data: await ctx.dm.getConversations(String(cursor)) };
     } catch (error) {
-      let whit = "";
-      try {
-        const response = await this.fetchImpl(
-          `${TIKTOK_ORIGIN}/api/v1/web-cookie-privacy/config?locale=vi-VN&appId=1988&theme=default&tea=1`,
-          {
-            headers: { "User-Agent": TIKTOK_UA, Cookie: cookieHeader(this.session.cookies) },
-            signal: AbortSignal.timeout(15_000),
-          },
-        );
-        const text = await response.text();
-        whit = /"wid":"(\d+)"/.exec(text)?.[1] ?? `no-wid:${response.status}:${text.slice(0, 200)}`;
-      } catch (e) {
-        whit = `err:${errorText(e)}`;
-      }
-      let retry = "";
-      if (/^\d+$/.test(whit)) {
-        try {
-          const dm = new TiktokDm({
-            session: { ...this.session, deviceId: whit },
-            ownId: this.session.userId ?? "",
-            fetchImpl: this.fetchImpl,
-          });
-          const data = await dm.getConversations(String(cursor));
-          retry = `OK:${data.conversations.length}:${data.messages.length}`;
-        } catch (e) {
-          retry = `ERR:${errorText(e)}`;
-        }
-      }
-      return this.fail(
-        `${errorText(error)} | DEBUG ${JSON.stringify({
-          deviceId: this.session.deviceId,
-          wid: whit,
-          retry,
-          region: this.session.region,
-          userId: this.session.userId,
-        })}`,
-      );
+      return this.fail(errorText(error));
     }
   }
 

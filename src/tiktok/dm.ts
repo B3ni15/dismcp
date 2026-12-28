@@ -299,7 +299,8 @@ export class TiktokDm {
   }
 
   private async im(path: string, cmd: number, body: Buffer, bodyField = cmd): Promise<Msg> {
-    const url = `${TIKTOK_IM_ORIGIN}${path}?aid=${AID_WEB}&version_code=1.0.0&app_name=tiktok_web&device_platform=web_pc`;
+    const origin = this.options.session.imApi || TIKTOK_IM_ORIGIN;
+    const url = `${origin}${path}?aid=${AID_WEB}&version_code=1.0.0&app_name=tiktok_web&device_platform=web_pc`;
     const headers: Record<string, string> = {
       "User-Agent": TIKTOK_UA,
       Accept: "application/x-protobuf",

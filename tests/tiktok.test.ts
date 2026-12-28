@@ -599,6 +599,19 @@ describe("TikTok tools", () => {
     expect(failed.result.result.content[0].text).not.toContain("abc123secret");
   });
 
+  it("uses the region-specific IM API host from api-domains", async () => {
+    const html = `<html><script id="api-domains" type="application/json">${JSON.stringify({ imApi: "https://im-api.tiktok.com" })}</script></html>`;
+    const listed = await run(
+      "tiktok_list_conversations",
+      {},
+      new Response(html, { headers: { "content-type": "text/html" } }),
+      Response.json({ status_code: 7 }),
+    );
+    expect(listed.result.ok).toBe(false);
+    expect(listed.calls[0]!.url).toBe("https://www.tiktok.com/explore");
+    expect(listed.calls[1]!.url).toContain("https://im-api.tiktok.com/v2/message/get_by_user_init?");
+  });
+
   it("exposes the raw API escape hatch and blocks unsafe paths", async () => {
     const good = await run(
       "tiktok_api_request",
