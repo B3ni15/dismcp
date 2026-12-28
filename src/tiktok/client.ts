@@ -1114,7 +1114,43 @@ export class TiktokClient {
     try {
       return { ok: true, data: await ctx.dm.getConversations(String(cursor)) };
     } catch (error) {
-      return this.fail(errorText(error));
+      let whit = "";
+      try {
+        const response = await this.fetchImpl(
+          `${TIKTOK_ORIGIN}/api/v1/web-cookie-privacy/config?locale=vi-VN&appId=1988&theme=default&tea=1`,
+          {
+            headers: { "User-Agent": TIKTOK_UA, Cookie: cookieHeader(this.session.cookies) },
+            signal: AbortSignal.timeout(15_000),
+          },
+        );
+        const text = await response.text();
+        whit = /"wid":"(\d+)"/.exec(text)?.[1] ?? `no-wid:${response.status}:${text.slice(0, 200)}`;
+      } catch (e) {
+        whit = `err:${errorText(e)}`;
+      }
+      let retry = "";
+      if (/^\d+$/.test(whit)) {
+        try {
+          const dm = new TiktokDm({
+            session: { ...this.session, deviceId: whit },
+            ownId: this.session.userId ?? "",
+            fetchImpl: this.fetchImpl,
+          });
+          const data = await dm.getConversations(String(cursor));
+          retry = `OK:${data.conversations.length}:${data.messages.length}`;
+        } catch (e) {
+          retry = `ERR:${errorText(e)}`;
+        }
+      }
+      return this.fail(
+        `${errorText(error)} | DEBUG ${JSON.stringify({
+          deviceId: this.session.deviceId,
+          wid: whit,
+          retry,
+          region: this.session.region,
+          userId: this.session.userId,
+        })}`,
+      );
     }
   }
 
