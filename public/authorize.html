@@ -102,10 +102,16 @@
                   right-click the first request → <strong>Copy → Copy as cURL</strong>, then paste it below. The Cookie header is extracted automatically.
                 </p>
                 <p class="hint">
-                  Firefox / Zen: open the <strong>Browser Console</strong> (Ctrl+Shift+J) on tiktok.com and run this to copy all TikTok cookies:
+                  Firefox / Zen console parancs (csak a privilegizált <strong>Browser Toolbox</strong> konzoljában működik, a sima F12-es Web Console-ban a <code>Services</code> nem érhető el):
+                  <code>about:config</code> → <code>devtools.chrome.enabled</code> = <code>true</code>, újraindítás után
+                  <strong>Tools → Browser Tools → Browser Toolbox → Console</strong>, majd:
                 </p>
                 <pre><code id="tiktok-cookie-command">copy(Services.cookies.cookies.filter(c =&gt; c.host.includes("tiktok.com")).map(c =&gt; c.name + "=" + c.value).join("; "))</code></pre>
                 <button id="copy-tiktok-cookie-command" class="btn btn-secondary btn-small" type="button">Copy console command</button>
+                <p class="hint">
+                  Ha ehelyett a sima F12-es konzolt használod, a fenti parancs helyett a <strong>Network → Copy as cURL</strong> módot válaszd –
+                  az minden böngészőben működik, és a HttpOnly <code>sessionid</code>-t is tartalmazza.
+                </p>
               </div>
               <button id="token-submit" class="btn btn-primary btn-block" type="button">Continue</button>
             </div>
