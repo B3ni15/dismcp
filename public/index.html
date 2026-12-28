@@ -84,22 +84,22 @@
             <article class="mcp-card svc-unifi">
               <img src="/icons/unifi.svg" alt="" width="72" height="72">
               <h2>UniFi</h2>
-              <p>See consoles, devices, clients, WiFi and firewall rules, and call the rest of the UniFi API.</p>
+              <p>See and manage consoles, devices, clients, WiFi, firewall, ACL, DNS, hotspot and switching across your UniFi network.</p>
               <dl>
                 <div><dt>Sign in with</dt><dd>API key from UniFi Site Manager</dd></div>
                 <div><dt>Address</dt><dd><code>https://unifi.mcp.devbeni.lol/mcp</code></dd></div>
-                <div><dt>Tools</dt><dd>22</dd></div>
+                <div><dt>Tools</dt><dd>91</dd></div>
               </dl>
               <a href="#unifi">Set up UniFi</a>
             </article>
             <article class="mcp-card svc-tiktok">
               <img src="/icons/tiktok.svg" alt="" width="72" height="72">
               <h2>TikTok</h2>
-              <p>See your profile, videos and their numbers, and send videos to your drafts.</p>
+              <p>Read and act as your TikTok account: profile, videos, feed, comments, likes, follows, messages and Studio uploads.</p>
               <dl>
-                <div><dt>Sign in with</dt><dd>QR code from the TikTok app, or TikTok's own page</dd></div>
+                <div><dt>Sign in with</dt><dd>QR code from the TikTok app, or cookies</dd></div>
                 <div><dt>Address</dt><dd><code>https://tiktok.mcp.devbeni.lol/mcp</code></dd></div>
-                <div><dt>Tools</dt><dd>5</dd></div>
+                <div><dt>Tools</dt><dd>25</dd></div>
               </dl>
               <a href="#tiktok">Set up TikTok</a>
             </article>
@@ -274,18 +274,20 @@
           </ul>
           <div class="callout callout-warn">
             <p>
-              <strong>Give the key only what it needs.</strong> The dedicated tools only read, but
-              <code>unifi_api_request</code> can change your network if the key allows it.
+              <strong>Give the key only what it needs.</strong> Several dedicated tools change real network settings
+              (restart/adopt devices, guest access, firewall, ACL, DNS, WiFi and network CRUD), and
+              <code>unifi_api_request</code> can call anything else the key allows. Confirm writes with your agent.
             </p>
           </div>
           <h3 id="unifi-tools">UniFi tools</h3>
           <p>
             Start with <code>unifi_list_consoles</code>, then <code>unifi_list_sites</code>. The other network tools take
-            the console and site IDs from these.
+            the console and site IDs from these. Reads and writes are grouped like Discord: cloud, network core,
+            firewall/ACL/DNS/traffic, hotspot/switching/supporting, plus the raw escape hatch.
           </p>
           <div class="tools">
             <details>
-              <summary>Account and consoles <span>6</span></summary>
+              <summary>Account, consoles and SD-WAN <span>10</span></summary>
               <ul>
                 <li>unifi_whoami</li>
                 <li>unifi_list_consoles</li>
@@ -293,26 +295,105 @@
                 <li>unifi_list_cloud_sites</li>
                 <li>unifi_list_cloud_devices</li>
                 <li>unifi_get_isp_metrics</li>
+                <li>unifi_query_isp_metrics</li>
+                <li>unifi_list_sdwan_configs</li>
+                <li>unifi_get_sdwan_config</li>
+                <li>unifi_get_sdwan_config_status</li>
               </ul>
             </details>
             <details>
-              <summary>Network <span>15</span></summary>
+              <summary>Network core <span>26</span></summary>
               <ul>
+                <li>unifi_get_network_info</li>
+                <li>unifi_list_sites</li>
+                <li>unifi_list_pending_devices</li>
                 <li>unifi_list_devices</li>
                 <li>unifi_list_clients</li>
                 <li>unifi_list_networks</li>
                 <li>unifi_list_wifi</li>
                 <li>unifi_list_wans</li>
-                <li>unifi_list_firewall_zones</li>
-                <li>unifi_list_firewall_policies</li>
                 <li>unifi_get_device</li>
                 <li>unifi_get_device_statistics</li>
                 <li>unifi_get_client</li>
                 <li>unifi_get_network</li>
                 <li>unifi_get_wifi</li>
-                <li>unifi_get_network_info</li>
-                <li>unifi_list_sites</li>
-                <li>unifi_list_pending_devices</li>
+                <li>unifi_adopt_device</li>
+                <li>unifi_remove_device</li>
+                <li>unifi_device_action</li>
+                <li>unifi_port_action</li>
+                <li>unifi_authorize_guest</li>
+                <li>unifi_unauthorize_guest</li>
+                <li>unifi_create_network</li>
+                <li>unifi_update_network</li>
+                <li>unifi_delete_network</li>
+                <li>unifi_get_network_references</li>
+                <li>unifi_create_wifi</li>
+                <li>unifi_update_wifi</li>
+                <li>unifi_delete_wifi</li>
+              </ul>
+            </details>
+            <details>
+              <summary>Firewall, ACL, DNS and traffic <span>30</span></summary>
+              <ul>
+                <li>unifi_list_firewall_zones</li>
+                <li>unifi_get_firewall_zone</li>
+                <li>unifi_create_firewall_zone</li>
+                <li>unifi_update_firewall_zone</li>
+                <li>unifi_delete_firewall_zone</li>
+                <li>unifi_list_firewall_policies</li>
+                <li>unifi_get_firewall_policy</li>
+                <li>unifi_create_firewall_policy</li>
+                <li>unifi_update_firewall_policy</li>
+                <li>unifi_patch_firewall_policy</li>
+                <li>unifi_delete_firewall_policy</li>
+                <li>unifi_get_firewall_policy_ordering</li>
+                <li>unifi_set_firewall_policy_ordering</li>
+                <li>unifi_list_acl_rules</li>
+                <li>unifi_get_acl_rule</li>
+                <li>unifi_create_acl_rule</li>
+                <li>unifi_update_acl_rule</li>
+                <li>unifi_delete_acl_rule</li>
+                <li>unifi_get_acl_rule_ordering</li>
+                <li>unifi_set_acl_rule_ordering</li>
+                <li>unifi_list_dns_policies</li>
+                <li>unifi_get_dns_policy</li>
+                <li>unifi_create_dns_policy</li>
+                <li>unifi_update_dns_policy</li>
+                <li>unifi_delete_dns_policy</li>
+                <li>unifi_list_traffic_matching_lists</li>
+                <li>unifi_get_traffic_matching_list</li>
+                <li>unifi_create_traffic_matching_list</li>
+                <li>unifi_update_traffic_matching_list</li>
+                <li>unifi_delete_traffic_matching_list</li>
+              </ul>
+            </details>
+            <details>
+              <summary>Hotspot, switching and supporting <span>24</span></summary>
+              <ul>
+                <li>unifi_list_hotspot_guests</li>
+                <li>unifi_get_hotspot_guest</li>
+                <li>unifi_unauthorize_guest_by_id</li>
+                <li>unifi_unauthorize_guests_by_filter</li>
+                <li>unifi_issue_guest_wifi_password</li>
+                <li>unifi_revoke_guest_wifi_password</li>
+                <li>unifi_list_vouchers</li>
+                <li>unifi_get_voucher</li>
+                <li>unifi_create_vouchers</li>
+                <li>unifi_delete_voucher</li>
+                <li>unifi_delete_vouchers_by_filter</li>
+                <li>unifi_list_lags</li>
+                <li>unifi_get_lag</li>
+                <li>unifi_list_mclag_domains</li>
+                <li>unifi_get_mclag_domain</li>
+                <li>unifi_list_switch_stacks</li>
+                <li>unifi_get_switch_stack</li>
+                <li>unifi_list_countries</li>
+                <li>unifi_list_dpi_applications</li>
+                <li>unifi_list_dpi_categories</li>
+                <li>unifi_list_device_tags</li>
+                <li>unifi_list_radius_profiles</li>
+                <li>unifi_list_vpn_servers</li>
+                <li>unifi_list_vpn_site_to_site_tunnels</li>
               </ul>
             </details>
             <details>
@@ -335,44 +416,83 @@
           <h3>Sign in</h3>
           <ol>
             <li>Press <strong>Show QR code</strong> on the sign-in page.</li>
-            <li>Scan it with the TikTok app on your phone, and allow access there. Leave every permission on, or some tools will not work.</li>
+            <li>Scan it with the TikTok app on your phone, and confirm the sign-in there.</li>
             <li>Check the picture and name on the page.</li>
             <li>Press <strong>Allow</strong>.</li>
           </ol>
           <p>
-            On your phone, or without the app, open the <strong>This device</strong> tab and sign in on TikTok's own page.
-            Either way there is no key or token to copy, and the sign-in renews itself. You can end it at any time in the
-            TikTok app, where you manage the apps that can use your account.
+            If you cannot scan (for example on the same phone), open the <strong>Cookies</strong> tab and paste the Cookie
+            header from a signed-in tiktok.com tab (it must include <code>sessionid</code>). The server uses TikTok's
+            unofficial web API, so no TikTok developer app, client key or client secret is needed. You can end the session
+            at any time by signing out of TikTok or changing your password.
           </p>
           <h3 id="tiktok-limits">Limits</h3>
           <ul>
-            <li>It cannot post directly, and it has no comments, direct messages, search or feed.</li>
-            <li>A draft can be 64 MB at most, and TikTok allows 5 unposted drafts in 24 hours.</li>
+            <li>This uses TikTok's private web API and can break when TikTok changes its endpoints.</li>
+            <li>Writes change your real account. Confirm likes, comments, follows, messages, uploads and deletes in the chat.</li>
+            <li>Some writes and direct-message sending may be refused by TikTok if it asks for extra ticket-guard verification.</li>
+            <li>Uploads through TikTok Studio are limited to 64 MB per video in this server.</li>
           </ul>
           <div class="callout callout-warn">
             <p>
-              <strong>Invited accounts only for now.</strong> TikTok lets a new app serve only invited accounts until it
-              has reviewed it.
+              <strong>Unofficial API.</strong> Automating a TikTok account can violate TikTok's Terms of Service and may
+              get the account restricted. Use it at your own risk and only with accounts and content you have the rights to.
             </p>
           </div>
           <h3 id="tiktok-tools">TikTok tools</h3>
           <p>
-            Uploads land in your drafts. You get a notification, and you finish and post the video in the TikTok app.
+            Read your profile, videos, feed, comments and direct messages, react and interact as your account, watch videos
+            with transcripts, upload through TikTok Studio, or call any other web endpoint with the escape hatch.
           </p>
           <div class="tools">
             <details>
-              <summary>Profile and videos <span>3</span></summary>
+              <summary>Profile and videos <span>8</span></summary>
               <ul>
                 <li>tiktok_get_profile</li>
+                <li>tiktok_get_user</li>
                 <li>tiktok_list_videos</li>
+                <li>tiktok_list_user_videos</li>
+                <li>tiktok_get_video</li>
                 <li>tiktok_get_videos</li>
+                <li>tiktok_get_transcript</li>
+                <li>tiktok_get_feed</li>
               </ul>
             </details>
             <details>
-              <summary>Drafts <span>2</span></summary>
+              <summary>Reactions and comments <span>9</span></summary>
               <ul>
-                <li>tiktok_upload_draft</li>
-                <li>tiktok_get_upload_status</li>
+                <li>tiktok_like_video</li>
+                <li>tiktok_favorite_video</li>
+                <li>tiktok_follow_user</li>
+                <li>tiktok_list_comments</li>
+                <li>tiktok_post_comment</li>
+                <li>tiktok_delete_comment</li>
+                <li>tiktok_like_comment</li>
+                <li>tiktok_delete_video</li>
+                <li>tiktok_set_video_visibility</li>
+              </ul>
+            </details>
+            <details>
+              <summary>Direct messages <span>5</span></summary>
+              <ul>
+                <li>tiktok_list_conversations</li>
+                <li>tiktok_get_messages</li>
+                <li>tiktok_send_message</li>
+                <li>tiktok_mark_conversation_read</li>
+                <li>tiktok_react_message</li>
+              </ul>
+            </details>
+            <details>
+              <summary>TikTok Studio <span>2</span></summary>
+              <ul>
+                <li>tiktok_studio_videos</li>
+                <li>tiktok_upload_video</li>
+              </ul>
+            </details>
+            <details>
+              <summary>Escape hatch <span>1</span></summary>
+              <ul>
+                <li>tiktok_api_request</li>
               </ul>
             </details>
           </div>
@@ -386,7 +506,8 @@
             refused by the other.
           </p>
           <p>
-            TikTok access tokens last about two hours, and the client renews them. The other two do not expire.
+            TikTok access tokens carry the sealed TikTok session cookie jar and last up to 30 days. They end early if
+            TikTok invalidates the session; sign in again in that case. The other two do not expire.
           </p>
           <p>
             Discord and UniFi also work in clients without OAuth, which can send the credential themselves. The first one found is used:
@@ -452,10 +573,8 @@ npx wrangler login
 npx wrangler secret put TOKEN_KEY   # 32 random bytes, base64
 npx wrangler deploy</code></pre>
           <p>
-            For TikTok, register an app with Login Kit and the Content Posting API at
-            <a href="https://developers.tiktok.com" target="_blank" rel="noopener noreferrer">developers.tiktok.com</a>,
-            add <code>https://tiktok.your-domain/tiktok/callback</code> as its redirect URI, and store its key and secret as the
-            secrets <code>TIKTOK_CLIENT_KEY</code> and <code>TIKTOK_CLIENT_SECRET</code>.
+            TikTok needs no app registration, client key or client secret. The server signs TikTok web requests itself
+            (X-Dynosaur / X-Gnarly / X-Bogus) using the unofficial web API and the user's QR or cookie session.
           </p>
           <p>
             The Discord limits are in <code>ratelimits</code> in <code>wrangler.jsonc</code>. Set your own domains in

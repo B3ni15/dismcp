@@ -1,25 +1,20 @@
 import { z } from "zod";
 import type { AddTool } from "./shared";
 
-const PROFILE_FIELDS = [
-  "open_id",
-  "display_name",
-  "username",
-  "avatar_large_url",
-  "bio_description",
-  "profile_deep_link",
-  "is_verified",
-  "follower_count",
-  "following_count",
-  "likes_count",
-  "video_count",
-] as const;
-
 export function registerProfileTools(add: AddTool): void {
   add({
     name: "tiktok_get_profile",
-    description: "Get the signed-in user's TikTok profile: name, bio, followers, total likes and number of videos.",
+    description:
+      "Get the signed-in user's TikTok profile: name, @username, bio, avatar, followers, following, total likes and video count.",
     inputSchema: z.object({}),
-    handler: (_args, client) => client.request("/user/info/", { fields: PROFILE_FIELDS }),
+    handler: (_args, client) => client.getProfile(),
+  });
+  add({
+    name: "tiktok_get_user",
+    description: "Get a TikTok user's public profile by username (with or without @): stats, bio and avatar.",
+    inputSchema: z.object({
+      username: z.string().min(1).describe("TikTok username, e.g. tiktok or @tiktok."),
+    }),
+    handler: (args, client) => client.getUser(args.username),
   });
 }

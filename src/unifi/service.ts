@@ -3,6 +3,8 @@ import { UnifiClient, validateUnifiKey } from "./client";
 import { ICON } from "./icon";
 import { INSTRUCTIONS } from "./instructions";
 import { registerCloudTools } from "./tools/cloud";
+import { registerFirewallTools } from "./tools/firewall";
+import { registerHotspotTools } from "./tools/hotspot";
 import { registerNetworkTools } from "./tools/network";
 import { registerRawTools } from "./tools/raw";
 
@@ -14,6 +16,12 @@ export const UNIFI: Service<UnifiClient> = {
   validate: validateUnifiKey,
   instructions: INSTRUCTIONS,
   icon: ICON,
-  tools: [registerCloudTools, registerNetworkTools, registerRawTools],
+  tools: [
+    registerCloudTools,
+    registerNetworkTools,
+    registerFirewallTools,
+    registerHotspotTools,
+    registerRawTools,
+  ],
   createClient: (key) => new UnifiClient(key),
 };

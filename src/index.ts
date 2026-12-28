@@ -45,7 +45,7 @@ function createHandler({ path, service }: Endpoint) {
   );
 }
 
-const MAX_TOKEN_LENGTH = 512;
+const MAX_TOKEN_LENGTH = 8192;
 
 function getQrStub(env: Env, id: string | null) {
   if (!id) return null;

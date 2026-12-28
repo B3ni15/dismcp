@@ -5,8 +5,8 @@ Open-source, zero-storage remote MCP servers on Cloudflare Workers, all on one d
 | | Server | Address | Sign in with | Tools |
 |---|---|---|---|---|
 | <img src="public/icons/discord.png" width="48" alt=""> | **Discord** | `https://discord.mcp.devbeni.lol/mcp` | QR code from the Discord app, or a token | 53 |
-| <img src="public/icons/unifi.png" width="48" alt=""> | **UniFi** | `https://unifi.mcp.devbeni.lol/mcp` | API key from UniFi Site Manager | 22 |
-| <img src="public/icons/tiktok.png" width="48" alt=""> | **TikTok** | `https://tiktok.mcp.devbeni.lol/mcp` | QR code from the TikTok app, or TikTok's own page | 5 |
+| <img src="public/icons/unifi.png" width="48" alt=""> | **UniFi** | `https://unifi.mcp.devbeni.lol/mcp` | API key from UniFi Site Manager | 91 |
+| <img src="public/icons/tiktok.png" width="48" alt=""> | **TikTok** | `https://tiktok.mcp.devbeni.lol/mcp` | QR code from the TikTok app, or cookies | 25 |
 
 ```bash
 claude mcp add --transport http discord https://discord.mcp.devbeni.lol/mcp
@@ -23,7 +23,7 @@ Then run `/mcp` in Claude Code and choose **Authenticate**. Other clients with O
 ```
 MCP client ──(HTTPS + credential per request)──▶ Worker ─┬─ /discord/mcp ──▶ https://discord.com/api/v10
                                                          ├─ /unifi/mcp ────▶ https://api.ui.com
-                                                         └─ /tiktok/mcp ───▶ https://open.tiktokapis.com
+                                                         └─ /tiktok/mcp ───▶ https://www.tiktok.com (unofficial web API)
 Sign-in page ◀── token delivered once ── QrSession Durable Object (memory only)
 ```
 
@@ -71,14 +71,12 @@ npx wrangler deploy
 
 ### TikTok
 
-Register an app at [developers.tiktok.com](https://developers.tiktok.com) with Login Kit and the Content Posting API, and the scopes `user.info.basic`, `user.info.profile`, `user.info.stats`, `video.list` and `video.upload`. Add `https://tiktok.<your-domain>/tiktok/callback` as the redirect URI, then:
+No TikTok developer app, client key or client secret is needed. The TikTok server uses TikTok's unofficial web API
+(the endpoints tiktok.com itself calls) with the user's own session, obtained by QR code login or by pasting the
+Cookie header of a signed-in browser tab. Requests are signed in the Worker with X-Dynosaur, X-Gnarly and X-Bogus.
 
-```bash
-npx wrangler secret put TIKTOK_CLIENT_KEY
-npx wrangler secret put TIKTOK_CLIENT_SECRET
-```
-
-Until TikTok has reviewed the app, only accounts added as sandbox target users can sign in. Without the two secrets the rest works and TikTok sign-in is off.
+This is unofficial and can break when TikTok changes its endpoints. Everything goes through the user's account;
+writes (likes, follows, comments, messages, uploads, deletes) should always be confirmed with the user first.
 
 ### Development
 
@@ -112,6 +110,20 @@ npm run typecheck  # tsc --noEmit
 - `pending_login` → `POST https://discord.com/api/v9/users/@me/remote-auth/login` with the ticket, decrypts `encrypted_token`, stores it in memory only. The socket may close during this call. If Discord wants a CAPTCHA, the status is `error` with `error_code: "captcha_required"`. On HTTP 429 the exchange waits as long as Discord asks, up to 90 seconds in total, then ends with `error_code: "rate_limited"`.
 - Polling `GET /api/qr/status?id=<id>` delivers the token once; then it is cleared.
 - Heartbeats follow `hello.heartbeat_interval`; the session expires using Discord's `timeout_ms` capped at 5 minutes.
+
+## TikTok unofficial API notes
+
+- Sign-in starts at `https://www.tiktok.com/login/qrcode` (cookies `ttwid`, `tt_csrf_token`) and calls the signed
+  `passport/web/get_qrcode/` endpoint. Polling uses signed `web-sg.tiktok.com/passport/web/check_qrconnect/` with the
+  ticket-guard headers; when confirmed, the `Set-Cookie` headers carry `sessionid` and the session cookie jar is sealed
+  into the MCP access token (zero server storage).
+- Web API requests are signed from the exact query string, body and browser User-Agent:
+  `X-Dynosaur` (query/UA/timestamp binding), `msToken`, `X-Bogus=1` and `X-Gnarly` (ChaCha/TLV).
+- The client can call `/api/*` endpoints (profile, videos, feed, comments, likes, favorites, follows), TikTok Studio
+  (`/tiktok/creator/...`, `/api/v1/video/upload/auth/`, VOD upload, `/tiktok/web/project/post/v1/`) and the IM HTTP API
+  (`im-api-sg.tiktok.com` protobuf commands for conversations, messages, reactions, read receipts).
+- `tiktok_api_request` is the escape hatch for any other web endpoint. Some writes and DM sending may need TikTok's
+  ticket-guard key and can be refused by TikTok; reads work with cookies only.
 
 ## Privacy & security
 

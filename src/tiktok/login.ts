@@ -1,104 +1,495 @@
 import type { Env } from "../env";
-import type { QrCheck, Upstream, UpstreamResult } from "../oauth/upstream";
-import { TiktokClient } from "./client";
+import type { QrCheck, Upstream, UpstreamAccount, UpstreamResult } from "../oauth/upstream";
+import { signRequest } from "./sign";
+import {
+  TIKTOK_ORIGIN,
+  TIKTOK_SEC_CH_UA,
+  TIKTOK_UA,
+  absorbSetCookies,
+  accountFromSession,
+  cookieHeader,
+  fetchAccountInfo,
+  fromBase64Url,
+  hasLoginCookie,
+  parseSession,
+  randomDeviceId,
+  randomVerifyFp,
+  serializeSession,
+  toBase64Url,
+  type TiktokAccountInfo,
+  type TiktokSession,
+} from "./session";
 
-const AUTHORIZE_URL = "https://www.tiktok.com/v2/auth/authorize/";
-const OAUTH_API = "https://open.tiktokapis.com/v2/oauth";
-const SCOPES = ["user.info.basic", "user.info.profile", "user.info.stats", "video.list", "video.upload"];
+const LOGIN_PAGE = `${TIKTOK_ORIGIN}/login/qrcode`;
+const QR_API = "https://web-sg.tiktok.com/passport/web/check_qrconnect/";
 const TIMEOUT_MS = 15_000;
+const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
+const LOGIN_SCM_VERSION = "1.0.0.417";
+const LOGIN_TICKET_GUARD_PUBLIC_KEY =
+  "BMfZl+/keYLdE+lGmdH2V5xBmDxCWi6+lFeuJstXEoPl4z3HmiUGTI6FHz+FeeI6t3ECvg+mzHxgnYTCpeg6uFU=";
 
-async function post(path: string, form: Record<string, string>, fetchImpl: typeof fetch): Promise<Record<string, unknown> | null> {
+interface AppContext {
+  wid?: string;
+  region?: string;
+  odinId?: string;
+  csrfToken?: string;
+  abTest?: string;
+}
+
+interface QrState {
+  ticket: string;
+  qrToken: string;
+  cookies: Record<string, string>;
+  deviceId: string;
+  verifyFp: string;
+  region: string;
+  odinId?: string;
+  csrfToken: string;
+  abTest?: string;
+  expireAt: number;
+}
+
+function parseAppContext(html: string): AppContext {
+  const match =
+    /<script[^>]+id=["']__UNIVERSAL_DATA_FOR_REHYDRATION__["'][^>]*>([\s\S]*?)<\/script>/i.exec(html);
+  if (!match?.[1]) return {};
   try {
-    const response = await fetchImpl(`${OAUTH_API}${path}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams(form).toString(),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    return (await response.json()) as Record<string, unknown>;
+    const parsed = JSON.parse(match[1]) as {
+      __DEFAULT_SCOPE__?: Record<string, unknown>;
+    };
+    const context = parsed.__DEFAULT_SCOPE__?.["webapp.app-context"] as Record<string, unknown> | undefined;
+    if (!context) return {};
+    const text = (value: unknown) => (typeof value === "string" && value ? value : undefined);
+    const ab = context.abTestVersion as { versionName?: unknown } | undefined;
+    return {
+      wid: text(context.wid),
+      region: text(context.region),
+      odinId: text(context.odinId),
+      csrfToken: text(context.csrfToken),
+      abTest: text(ab?.versionName),
+    };
+  } catch {
+    return {};
+  }
+}
+
+function loginPairs(state: {
+  deviceId: string;
+  verifyFp: string;
+  region: string;
+  token?: string;
+}): [string, string][] {
+  const browserVersion = TIKTOK_UA.replace(/^Mozilla\//, "");
+  const sharkExtra = JSON.stringify({
+    aid: 1459,
+    app_name: "Tik_Tok_Login",
+    channel: "tiktok_web",
+    device_platform: "web_pc",
+    device_id: state.deviceId,
+    region: state.region,
+    priority_region: "",
+    os: "mac",
+    referer: "",
+    cookie_enabled: true,
+    screen_width: 1728,
+    screen_height: 1117,
+    browser_language: "en-US",
+    browser_platform: "MacIntel",
+    browser_name: "Mozilla",
+    browser_version: browserVersion,
+    browser_online: true,
+    verifyFp: state.verifyFp,
+    app_language: "en",
+    webcast_language: "en",
+    tz_name: "Europe/Budapest",
+    is_page_visible: true,
+    focus_state: true,
+    is_fullscreen: false,
+    history_len: 3,
+    user_is_login: false,
+    data_collection_enabled: false,
+  });
+  const pairs: [string, string][] = [
+    ["next", encodeURIComponent(TIKTOK_ORIGIN)],
+    ["multi_login", "1"],
+    ["did", state.deviceId],
+    ["locale", "en-US"],
+    ["app_language", "en"],
+    ["aid", "1459"],
+    ["account_sdk_source", "web"],
+    ["sdk_version", "2.1.12-tiktok"],
+    ["language", "en-US"],
+    ["verifyFp", state.verifyFp],
+    ["target_aid", ""],
+    ["standalone_aid", ""],
+    ["shark_extra", encodeURIComponent(sharkExtra)],
+  ];
+  if (state.token) pairs.push(["token", encodeURIComponent(state.token)]);
+  return pairs;
+}
+
+function signedLoginQuery(pairs: [string, string][], msToken = ""): string {
+  const signed = signRequest(pairs, {
+    userAgent: TIKTOK_UA,
+    msToken,
+    envCode: 65,
+    ubCode: 14,
+    scmVersion: LOGIN_SCM_VERSION,
+    page: "www.tiktok.com/",
+  });
+  return signed.query;
+}
+
+function qrHeaders(csrfToken: string, cookies: Record<string, string>): Record<string, string> {
+  return {
+    "User-Agent": TIKTOK_UA,
+    Accept: "application/json, text/javascript",
+    "Accept-Language": "en-US,en;q=0.9",
+    Priority: "u=1, i",
+    Referer: LOGIN_PAGE,
+    Origin: TIKTOK_ORIGIN,
+    "sec-ch-ua": TIKTOK_SEC_CH_UA,
+    "sec-ch-ua-mobile": "?0",
+    "sec-ch-ua-platform": '"macOS"',
+    "sec-fetch-dest": "empty",
+    "sec-fetch-mode": "cors",
+    "sec-fetch-site": "same-origin",
+    "tt-ticket-guard-iteration-version": "0",
+    "tt-ticket-guard-public-key": LOGIN_TICKET_GUARD_PUBLIC_KEY,
+    "tt-ticket-guard-version": "2",
+    "tt-ticket-guard-web-version": "1",
+    "x-tt-passport-csrf-token": csrfToken,
+    Cookie: cookieHeader(cookies),
+  };
+}
+
+async function requestWithJar(
+  fetchImpl: typeof fetch,
+  url: string,
+  init: RequestInit,
+  jar: Record<string, string>,
+): Promise<Response> {
+  const response = await fetchImpl(url, {
+    ...init,
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  absorbSetCookies(response.headers, jar);
+  return response;
+}
+
+async function fetchLoginPage(fetchImpl: typeof fetch, jar: Record<string, string>): Promise<string> {
+  try {
+    const response = await requestWithJar(
+      fetchImpl,
+      LOGIN_PAGE,
+      {
+        headers: {
+          "User-Agent": TIKTOK_UA,
+          Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+          "Accept-Language": "en-US,en;q=0.9",
+          Referer: `${TIKTOK_ORIGIN}/`,
+        },
+      },
+      jar,
+    );
+    if (!response.ok) return "";
+    return await response.text();
+  } catch {
+    return "";
+  }
+}
+
+async function startQrLogin(
+  ticket: string,
+  fetchImpl: typeof fetch,
+): Promise<{ content: string; token: string } | null> {
+  try {
+    const cookies: Record<string, string> = {};
+    const html = await fetchLoginPage(fetchImpl, cookies);
+    const context = parseAppContext(html);
+    const deviceId = context.wid || cookies.ttwid?.split("|")[2] || randomDeviceId();
+    const verifyFp = randomVerifyFp();
+    const region = context.region || "US";
+    const csrfToken = cookies.tt_csrf_token || context.csrfToken || "";
+    const pairs = loginPairs({ deviceId, verifyFp, region });
+    const query = signedLoginQuery(pairs, cookies.msToken ?? "");
+
+    let response = await requestWithJar(
+      fetchImpl,
+      `${TIKTOK_ORIGIN}/passport/web/get_qrcode/?${query}`,
+      { headers: qrHeaders(csrfToken, cookies) },
+      cookies,
+    );
+    let body = (await response.json().catch(() => null)) as {
+      message?: string;
+      data?: {
+        token?: string;
+        qrcode_index_url?: string;
+        expire_time?: number;
+      };
+    } | null;
+
+    if (!body?.data?.token || !body.data.qrcode_index_url) {
+      // Fallback: the shorter well-known get_qrcode request still works when the signed variant is refused.
+      response = await requestWithJar(
+        fetchImpl,
+        `${TIKTOK_ORIGIN}/passport/web/get_qrcode/?next=${encodeURIComponent(TIKTOK_ORIGIN)}&aid=1459`,
+        {
+          method: "POST",
+          headers: {
+            "User-Agent": TIKTOK_UA,
+            Accept: "application/json, text/javascript",
+            Referer: LOGIN_PAGE,
+            "x-tt-passport-csrf-token": csrfToken,
+          },
+        },
+        cookies,
+      );
+      body = (await response.json().catch(() => null)) as typeof body;
+    }
+
+    const data = body?.data;
+    if (body?.message !== "success" || !data?.token || !data.qrcode_index_url) return null;
+
+    const state: QrState = {
+      ticket,
+      qrToken: data.token,
+      cookies,
+      deviceId,
+      verifyFp,
+      region,
+      odinId: context.odinId,
+      csrfToken: cookies.tt_csrf_token || csrfToken,
+      abTest: context.abTest,
+      expireAt:
+        typeof data.expire_time === "number" && data.expire_time > 0
+          ? data.expire_time * 1000
+          : Date.now() + 60_000,
+    };
+    return {
+      content: data.qrcode_index_url,
+      token: toBase64Url(JSON.stringify(state)),
+    };
   } catch {
     return null;
   }
 }
 
-const app = (env: Partial<Env>) => ({
-  client_key: env.TIKTOK_CLIENT_KEY ?? "",
-  client_secret: env.TIKTOK_CLIENT_SECRET ?? "",
-});
-
-async function requestTokens(
-  env: Partial<Env>,
-  grant: Record<string, string>,
+async function followRedirectsForCookies(
   fetchImpl: typeof fetch,
-): Promise<UpstreamResult> {
-  const body = await post("/token/", { ...app(env), ...grant }, fetchImpl);
-  if (!body) return { ok: false, rejected: false };
-  const { access_token: access, refresh_token: refresh, expires_in: expiresIn } = body;
-  if (typeof access === "string" && typeof refresh === "string" && typeof expiresIn === "number") {
-    return { ok: true, tokens: { access, refresh, expiresIn } };
+  startUrl: string,
+  jar: Record<string, string>,
+): Promise<void> {
+  let url = startUrl;
+  for (let i = 0; i < 4; i++) {
+    let response: Response;
+    try {
+      response = await requestWithJar(
+        fetchImpl,
+        url,
+        {
+          redirect: "manual",
+          headers: {
+            "User-Agent": TIKTOK_UA,
+            Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            Referer: LOGIN_PAGE,
+            Cookie: cookieHeader(jar),
+          },
+        },
+        jar,
+      );
+    } catch {
+      return;
+    }
+    const location = response.headers.get("location");
+    if (!response.ok || response.status < 300 || response.status >= 400 || !location) return;
+    try {
+      url = new URL(location, url).href;
+    } catch {
+      return;
+    }
   }
-  return { ok: false, rejected: body.error === "invalid_grant" };
+}
+
+async function checkQrLogin(
+  token: string,
+  fetchImpl: typeof fetch,
+): Promise<QrCheck | null> {
+  let state: QrState;
+  try {
+    const decoded = fromBase64Url(token);
+    if (!decoded) return null;
+    state = JSON.parse(decoded) as QrState;
+    if (!state?.ticket || !state.qrToken || !state.cookies) return null;
+  } catch {
+    return null;
+  }
+
+  if (state.expireAt && state.expireAt < Date.now()) {
+    return { status: "expired", ticket: state.ticket };
+  }
+
+  try {
+    const pairs = loginPairs({
+      deviceId: state.deviceId,
+      verifyFp: state.verifyFp,
+      region: state.region,
+      token: state.qrToken,
+    });
+    const query = signedLoginQuery(pairs, state.cookies.msToken ?? "");
+    const response = await requestWithJar(
+      fetchImpl,
+      `${QR_API}?${query}`,
+      {
+        headers: qrHeaders(state.cookies.tt_csrf_token || state.csrfToken, state.cookies),
+      },
+      state.cookies,
+    );
+    const body = (await response.json().catch(() => null)) as {
+      message?: string;
+      data?: {
+        status?: string;
+        error_code?: number;
+        description?: string;
+        redirect_url?: string;
+      };
+    } | null;
+    if (!body) return null;
+
+    if (body.message !== "success") {
+      const errorCode = body.data?.error_code;
+      if (errorCode === 7) return { status: "pending", ticket: state.ticket };
+      if (errorCode === 2135) {
+        return {
+          status: "expired",
+          ticket: state.ticket,
+          error: "TikTok asked for identity verification (2FA). Sign in again with cookies instead.",
+        };
+      }
+      const description = body.data?.description || `TikTok answered error ${errorCode ?? "unknown"}.`;
+      return { status: "expired", ticket: state.ticket, error: description };
+    }
+
+    const status = body.data?.status;
+    if (status === "new") return { status: "pending", ticket: state.ticket };
+    if (status === "scanned") return { status: "scanned", ticket: state.ticket };
+    if (status !== "confirmed") return { status: "expired", ticket: state.ticket };
+
+    // The session cookies arrive with the confirmed response (and occasionally after a redirect).
+    const cookies = { ...state.cookies };
+    absorbSetCookies(response.headers, cookies);
+    const redirectUrl = body.data?.redirect_url;
+    if ((!cookies.sessionid && !cookies.sid_tt) && typeof redirectUrl === "string" && URL.canParse(redirectUrl, TIKTOK_ORIGIN)) {
+      await followRedirectsForCookies(fetchImpl, new URL(redirectUrl, TIKTOK_ORIGIN).href, cookies);
+    }
+    if (!cookies.sessionid && !cookies.sid_tt && !cookies.sessionid_ss) {
+      return {
+        status: "expired",
+        ticket: state.ticket,
+        error: "TikTok confirmed the scan but did not hand over a session. Get a new QR code.",
+      };
+    }
+
+    const account = await fetchAccountInfo(cookies, fetchImpl);
+    const session: TiktokSession = {
+      v: 1,
+      cookies,
+      deviceId: state.deviceId,
+      region: state.region,
+      odinId: state.odinId,
+      csrfToken: cookies.tt_csrf_token || state.csrfToken,
+      abTest: state.abTest,
+      verifyFp: state.verifyFp,
+      username: account?.username || undefined,
+      userId: account?.userId || undefined,
+      displayName: account?.name || undefined,
+      avatar: account?.avatar || undefined,
+    };
+    return {
+      status: "confirmed",
+      ticket: state.ticket,
+      code: toBase64Url(serializeSession(session)),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function sessionTokens(credential: string): UpstreamResult {
+  const session = parseSession(credential);
+  if (!hasLoginCookie(session)) return { ok: false, rejected: true };
+  const stored = serializeSession(session);
+  return { ok: true, tokens: { access: stored, refresh: stored, expiresIn: SESSION_TTL_SECONDS } };
+}
+
+async function accountFromCredential(credential: string, fetchImpl: typeof fetch): Promise<UpstreamAccount> {
+  const session = parseSession(credential);
+  if (session.displayName || session.username) {
+    return accountFromSession(session);
+  }
+  const info: TiktokAccountInfo | null = await fetchAccountInfo(session.cookies, fetchImpl);
+  if (info) return { name: info.name, detail: info.detail, avatar: info.avatar };
+  return { name: "TikTok user", detail: session.username ? `@${session.username}` : "", avatar: session.avatar || null };
 }
 
 export const TIKTOK_LOGIN: Upstream = {
-  authorizeUrl(env, redirectUri, state) {
-    if (!env.TIKTOK_CLIENT_KEY || !env.TIKTOK_CLIENT_SECRET) return null;
-    const url = new URL(AUTHORIZE_URL);
-    url.searchParams.set("client_key", env.TIKTOK_CLIENT_KEY);
-    url.searchParams.set("response_type", "code");
-    url.searchParams.set("scope", SCOPES.join(","));
-    url.searchParams.set("redirect_uri", redirectUri);
-    url.searchParams.set("state", state);
-    // Always show TikTok's own page, so the user sees which account is being connected.
-    url.searchParams.set("disable_auto_auth", "1");
-    return url.href;
+  // The unofficial web API needs no pre-registered app, so there is no authorize redirect.
+  authorizeUrl: () => null,
+  exchange: (_env, code) => {
+    const decoded = fromBase64Url(code);
+    if (!decoded) return Promise.resolve({ ok: false, rejected: true });
+    return Promise.resolve(sessionTokens(decoded));
   },
-  exchange: (env, code, redirectUri, fetchImpl) =>
-    requestTokens(env, { grant_type: "authorization_code", code, redirect_uri: redirectUri }, fetchImpl),
-  refresh: (env, refreshToken, fetchImpl) =>
-    requestTokens(env, { grant_type: "refresh_token", refresh_token: refreshToken }, fetchImpl),
+  refresh: (_env, refreshToken) => Promise.resolve(sessionTokens(refreshToken)),
 
   qr: {
-    async start(env, ticket, fetchImpl) {
-      if (!env.TIKTOK_CLIENT_KEY || !env.TIKTOK_CLIENT_SECRET) return null;
-      const form = { client_key: env.TIKTOK_CLIENT_KEY, scope: SCOPES.join(",") };
-      const body = await post("/get_qrcode/", form, fetchImpl);
-      const { scan_qrcode_url: address, token } = body ?? {};
-      if (typeof address !== "string" || typeof token !== "string") return null;
-      // TikTok leaves a placeholder for our ticket. Without one the answer could not be verified.
-      if (!/[?&]client_ticket=/.test(address)) return null;
-      return { content: address.replace(/([?&]client_ticket=)[^&]*/, `$1${ticket}`), token };
-    },
-
-    async check(env, token, fetchImpl) {
-      const body = await post("/check_qrcode/", { ...app(env), token }, fetchImpl);
-      if (!body) return null;
-      const ticket = typeof body.client_ticket === "string" ? body.client_ticket : "";
-      if (body.status === "new") return { status: "pending", ticket };
-      if (body.status === "scanned") return { status: "scanned", ticket };
-      const confirmed: QrCheck = { status: "confirmed", ticket };
-      if (typeof body.code === "string") confirmed.code = body.code;
-      if (typeof body.redirect_uri === "string" && URL.canParse(body.redirect_uri)) {
-        const target = new URL(body.redirect_uri);
-        confirmed.code ??= target.searchParams.get("code") ?? undefined;
-        confirmed.redirectUri = target.origin + target.pathname;
-      }
-      return body.status === "confirmed" && confirmed.code ? confirmed : { status: "expired", ticket };
-    },
-
-    async account(accessToken, fetchImpl) {
-      const client = new TiktokClient(accessToken, fetchImpl);
-      const basic = ["display_name", "avatar_url"];
-      // The username needs a permission the user may have turned off.
-      let result = await client.request("/user/info/", { fields: [...basic, "username"] });
-      if (!result.ok) result = await client.request("/user/info/", { fields: basic });
-      const user = (result.ok ? (result.data as { user?: Record<string, unknown> } | null)?.user : null) ?? {};
-      const text = (value: unknown) => (typeof value === "string" ? value : "");
-      return {
-        name: text(user.display_name) || "TikTok user",
-        detail: user.username ? `@${text(user.username)}` : "",
-        avatar: text(user.avatar_url) || null,
-      };
-    },
+    start: (_env, ticket, fetchImpl) => startQrLogin(ticket, fetchImpl),
+    check: (_env, token, fetchImpl) => checkQrLogin(token, fetchImpl),
+    account: (accessToken, fetchImpl) => accountFromCredential(accessToken, fetchImpl),
   },
 };
+
+/** Validates pasted TikTok cookies (used by the cookie fallback tab). */
+export async function validateTiktokCredential(
+  credential: string,
+  fetchImpl: typeof fetch = (input, init) => fetch(input, init),
+): Promise<
+  | { ok: true; data: { credential: string; refresh: string; expiresIn: number; account: UpstreamAccount } }
+  | { ok: false; status: number; error: string }
+> {
+  const session = parseSession(credential);
+  if (!hasLoginCookie(session)) {
+    return {
+      ok: false,
+      status: 400,
+      error: "Those cookies have no sessionid. Copy the full Cookie header while signed in to tiktok.com.",
+    };
+  }
+  let info: TiktokAccountInfo | null = null;
+  try {
+    info = await fetchAccountInfo(session.cookies, fetchImpl);
+  } catch {
+    info = null;
+  }
+  if (!info) {
+    return {
+      ok: false,
+      status: 401,
+      error: "TikTok rejected that session. Sign in to tiktok.com again and copy fresh cookies.",
+    };
+  }
+  session.username = info.username || session.username;
+  session.userId = info.userId || session.userId;
+  session.displayName = info.name;
+  session.avatar = info.avatar || undefined;
+  const account: UpstreamAccount = {
+    name: info.name,
+    detail: info.detail,
+    avatar: info.avatar,
+  };
+  const stored = serializeSession(session);
+  return {
+    ok: true,
+    data: { credential: stored, refresh: stored, expiresIn: SESSION_TTL_SECONDS, account },
+  };
+}

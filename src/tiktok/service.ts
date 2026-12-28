@@ -2,9 +2,12 @@ import type { Service } from "../mcp/service";
 import { TiktokClient } from "./client";
 import { ICON } from "./icon";
 import { INSTRUCTIONS } from "./instructions";
-import { TIKTOK_LOGIN } from "./login";
-import { registerDraftTools } from "./tools/drafts";
+import { TIKTOK_LOGIN, validateTiktokCredential } from "./login";
+import { registerMessageTools } from "./tools/messages";
 import { registerProfileTools } from "./tools/profile";
+import { registerRawTools } from "./tools/raw";
+import { registerSocialTools } from "./tools/social";
+import { registerStudioTools } from "./tools/studio";
 import { registerVideoTools } from "./tools/videos";
 
 export const TIKTOK: Service<TiktokClient> = {
@@ -13,8 +16,16 @@ export const TIKTOK: Service<TiktokClient> = {
   credential: "TikTok sign-in",
   header: "X-TikTok-Token",
   upstream: TIKTOK_LOGIN,
+  validate: validateTiktokCredential,
   instructions: INSTRUCTIONS,
   icon: ICON,
-  tools: [registerProfileTools, registerVideoTools, registerDraftTools],
+  tools: [
+    registerProfileTools,
+    registerVideoTools,
+    registerSocialTools,
+    registerMessageTools,
+    registerStudioTools,
+    registerRawTools,
+  ],
   createClient: (token) => new TiktokClient(token),
 };

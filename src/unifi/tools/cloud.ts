@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { consoleId, seg, type AddTool } from "./shared";
+import { consoleId, genericBody, seg, type AddTool } from "./shared";
 
 const cloudPage = {
   page_size: z.number().int().min(1).optional().describe("Items per page."),
@@ -51,5 +51,37 @@ export function registerCloudTools(add: AddTool): void {
     }),
     handler: (args, client) =>
       client.request("GET", `/v1/isp-metrics/${args.interval}`, { query: { duration: args.duration } }),
+  });
+  add({
+    name: "unifi_query_isp_metrics",
+    description: "Query internet metrics for specific sites or time ranges using the Site Manager query API.",
+    inputSchema: z.object({
+      interval: z.enum(["5m", "1h"]),
+      body: genericBody("Query body as documented by UniFi, e.g. sites, duration or time range filters."),
+    }),
+    handler: (args, client) =>
+      client.request("POST", `/v1/isp-metrics/${args.interval}/query`, { body: args.body }),
+  });
+  add({
+    name: "unifi_list_sdwan_configs",
+    description: "List SD-WAN configurations of the account.",
+    inputSchema: z.object(cloudPage),
+    handler: (args, client) =>
+      client.request("GET", "/v1/sd-wan-configs", {
+        query: { pageSize: args.page_size, nextToken: args.next_token },
+      }),
+  });
+  add({
+    name: "unifi_get_sdwan_config",
+    description: "Get one SD-WAN configuration by ID.",
+    inputSchema: z.object({ config_id: z.string().min(1) }),
+    handler: (args, client) => client.request("GET", `/v1/sd-wan-configs/${seg(args.config_id)}`),
+  });
+  add({
+    name: "unifi_get_sdwan_config_status",
+    description: "Get the deployment status of one SD-WAN configuration.",
+    inputSchema: z.object({ config_id: z.string().min(1) }),
+    handler: (args, client) =>
+      client.request("GET", `/v1/sd-wan-configs/${seg(args.config_id)}/status`),
   });
 }

@@ -120,18 +120,18 @@
 
           <h3 id="tiktok">TikTok sign-in</h3>
           <p>
-            For the TikTok server you sign in with a QR code in the TikTok app or on TikTok's own page, so we never see your
-            password. The sign-in page loads your profile picture from TikTok's servers, so TikTok sees your IP address. TikTok then gives the
-            Worker an access token and a refresh token for the permissions you allowed: your profile and its numbers, your
-            public videos, and sending videos to your drafts. Both are returned to your MCP client encrypted and are not
-            stored by us. They are sent only to TikTok. Your profile and video data pass through memory for a single
-            request. When you send a draft, the Worker downloads the video from the link you give and passes it on to
-            TikTok without keeping a copy.
+            For the TikTok server you sign in with a QR code in the TikTok app, or by pasting the Cookie header of a
+            signed-in tiktok.com tab, so we never see your password. The sign-in page loads your profile picture from
+            TikTok's servers, so TikTok sees your IP address. The Worker signs requests to TikTok's unofficial web API
+            with the resulting TikTok session cookies, which are returned to your MCP client encrypted and are not stored
+            by us. They are sent only to TikTok. Your profile, videos, messages, comments and other TikTok data pass
+            through memory for a single request. When you upload or watch a video, the Worker downloads the video or
+            transcript from the link you give and passes it to TikTok or your client without keeping a copy.
           </p>
           <p>
-            If you use TikTok's page, one strictly necessary cookie (<code>__Host-signin</code>, a random number)
-            makes sure the sign-in ends in the browser that started it. It is deleted when you come back, and expires
-            after 10 minutes. You can withdraw access at any time in the TikTok app, where you manage connected apps.
+            One strictly necessary cookie (<code>__Host-signin</code>, a random number) protects the sign-in flow. It is
+            deleted when a TikTok sign-in redirects back and expires after 10 minutes. You can end the session at any
+            time by signing out of TikTok or changing your password.
           </p>
 
           <h3>2.2 Discord API requests and responses</h3>

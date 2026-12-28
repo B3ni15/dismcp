@@ -23,6 +23,8 @@ export interface QrCheck {
   ticket: string;
   code?: string;
   redirectUri?: string;
+  /** Human-readable reason when the platform refused the sign-in. */
+  error?: string;
 }
 
 /** Sign-in by scanning a code with the platform's phone app. */

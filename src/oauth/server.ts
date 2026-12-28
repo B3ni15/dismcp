@@ -26,7 +26,7 @@ const MAX_REDIRECT_URIS = 5;
 const MAX_URI_LENGTH = 512;
 const MAX_NAME_LENGTH = 100;
 const MAX_STATE_LENGTH = 2048;
-const MAX_TOKEN_LENGTH = 512;
+const MAX_TOKEN_LENGTH = 8192;
 const PKCE_VALUE = /^[A-Za-z0-9._~-]{43,128}$/;
 
 interface Client {
@@ -238,7 +238,9 @@ async function checkQr(request: Request, key: string, { env, fetchImpl }: Contex
 
   const check = await qr.check(env, pending.q, fetchImpl);
   if (!check || check.status === "pending") return jsonResponse({ status: "pending" });
-  if (check.status === "expired") return jsonResponse({ status: "expired" });
+  if (check.status === "expired") {
+    return jsonResponse({ status: "expired", ...(check.error ? { error: check.error } : {}) });
+  }
   if (check.ticket !== pending.n) return jsonResponse({ status: "error", error: "The answer could not be verified. Get a new QR code." });
   if (check.status === "scanned") return jsonResponse({ status: "scanned" });
 
@@ -261,10 +263,13 @@ async function approve(request: Request, key: string, { env, fetchImpl }: Contex
   if (service.upstream) {
     const sealed = await seal(key, servicePurpose("state", service.id), pending);
     const target = service.upstream.authorizeUrl(env, callbackUrl(request, service), sealed);
-    if (!target) return oauthError("server_error", "This sign-in is not set up on the server yet.", 503);
-    const response = jsonResponse({ redirect_to: target });
-    response.headers.set("Set-Cookie", stateCookie(pending.n, STATE_TTL_MS / 1000));
-    return response;
+    if (target) {
+      const response = jsonResponse({ redirect_to: target });
+      response.headers.set("Set-Cookie", stateCookie(pending.n, STATE_TTL_MS / 1000));
+      return response;
+    }
+    // Some upstreams (e.g. TikTok's unofficial API) only offer QR sign-in plus a pasted credential.
+    if (!service.validate) return oauthError("server_error", "This sign-in is not set up on the server yet.", 503);
   }
   if (!service.validate) return oauthError("invalid_request", "Unknown service.");
 
@@ -274,13 +279,19 @@ async function approve(request: Request, key: string, { env, fetchImpl }: Contex
   const valid = await service.validate(token, fetchImpl);
   if (!valid.ok) return jsonResponse({ error: valid.error }, valid.status);
 
-  const code: Code = {
-    t: token,
+  const data = (valid.data ?? {}) as { credential?: unknown; refresh?: unknown; expiresIn?: unknown };
+  const stored = typeof data.credential === "string" ? data.credential : token;
+  let code: Code = {
+    t: stored,
     c: pending.c,
     r: pending.r,
     h: pending.h,
     e: Date.now() + CODE_TTL_MS,
   };
+  if (service.upstream && typeof data.refresh === "string" && typeof data.expiresIn === "number") {
+    const tokens = { access: stored, refresh: data.refresh, expiresIn: data.expiresIn };
+    code = upstreamCode(pending, tokens, CODE_TTL_MS);
+  }
   return jsonResponse({ redirect_to: await clientRedirect(key, service, code, pending.s) });
 }
 

@@ -70,16 +70,17 @@
     $("service-name").textContent = "TikTok";
     $("service-risk").hidden = true;
     qrImage.alt = "TikTok sign-in QR code";
-    $("qr-hint").textContent = "Scan it with the TikTok app, then allow access on your phone. Leave every permission on.";
-    tabToken.textContent = "This device";
-    $("token-label").hidden = true;
-    $("token-field").hidden = true;
+    $("qr-hint").textContent = "Scan it with the TikTok app, then confirm the sign-in on your phone.";
+    tabToken.textContent = "Cookies";
+    $("token-label").textContent = "TikTok cookies";
+    tokenInput.placeholder = "sessionid=...; ttwid=...";
+    tokenToggle.setAttribute("aria-label", "Show TikTok cookies");
     $("token-help").textContent =
-      "Sign in on TikTok's own page in this browser. Choose this if you are on your phone. We never see your password.";
-    tokenSubmit.textContent = "Continue with TikTok";
+      "Or paste the Cookie header of a signed-in tiktok.com tab (must include sessionid). It is checked with TikTok and not stored here.";
+    tokenSubmit.textContent = "Continue with cookies";
     $("consent-hint").textContent =
-      "Allowing lets this client read your profile, your public videos and their numbers, and send videos to your drafts. " +
-      "It cannot post for you or read your messages.";
+      "Allowing lets this client act as your TikTok account: read your profile, videos, comments, feed and direct messages; " +
+      "like, comment, follow, send messages, and upload videos through TikTok Studio. Confirm each change in the chat.";
   }
   document.body.classList.add("svc-" + service);
 
@@ -439,7 +440,7 @@
     pollTimer = setTimeout(function () {
       pollTimer = null;
       void pollQrStatus(gen);
-    }, 1500);
+    }, service === "tiktok" ? 2500 : 1500);
   }
 
   function renderQrImage(svg) {
@@ -649,17 +650,17 @@
       }
       if (qrId !== null) cancelQrSilently();
       tokenInput.value = "";
-      setToken(token, data);
+      setToken(token, service === "tiktok" && data.account ? data.account : data);
     } catch (error) {
       showError(error instanceof Error ? error.message : "That did not work. Check it and try again.");
     } finally {
       tokenSubmit.disabled = false;
-      tokenSubmit.textContent = "Continue";
+      tokenSubmit.textContent = service === "tiktok" ? "Continue with cookies" : "Continue";
     }
   }
 
   tokenSubmit.addEventListener("click", function () {
-    void (service === "tiktok" ? allow() : submitToken());
+    void submitToken();
   });
 
   /* ---------- Consent ---------- */
@@ -667,6 +668,7 @@
   function setToken(token, user) {
     currentToken = token;
     if (service === "unifi") showUnifiKey("user", user);
+    else if (service === "tiktok") showAccount("user", user.name || "TikTok user", user.detail || "", user.avatar || null);
     else showDiscordAccount("user", user);
     showConsent();
   }
