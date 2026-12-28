@@ -22,12 +22,14 @@ import {
 } from "./session";
 
 const LOGIN_PAGE = `${TIKTOK_ORIGIN}/login/qrcode`;
-const QR_API = "https://web-sg.tiktok.com/passport/web/check_qrconnect/";
+const CHECK_QR_URL = `${TIKTOK_ORIGIN}/passport/web/check_qrconnect/`;
+const SHORTEN_URL = `${TIKTOK_ORIGIN}/shorten/?safe_token=true`;
 const TIMEOUT_MS = 15_000;
 const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
 const LOGIN_SCM_VERSION = "1.0.0.417";
 const LOGIN_TICKET_GUARD_PUBLIC_KEY =
   "BMfZl+/keYLdE+lGmdH2V5xBmDxCWi6+lFeuJstXEoPl4z3HmiUGTI6FHz+FeeI6t3ECvg+mzHxgnYTCpeg6uFU=";
+const LOGIN_MSSDK_INFO = "6RS5jcr8H1p2U88fAP6qdtyxugcCwojZasVZpsm8R6hfT.cuZpdWxgjWeBlYW1158N1b2XgdCeI-8wlueeFxhibS.bM6YzULZvif1N-OLWaIMDT.zHb2ACxf4sul8YW6cA-UsCsM78sIOi477HaCVvW94Fizl2VPCDvB.9D33rsTYhFPB1vz059XYpnPHz1neIuEe-zi.ElxvyHVZX7hPZpqny3Wh1GIHKy15x.YUmwPQwepc3Mdad8NgFxNYIk04r4sHhCDFKiHcQQi-Iw1ukcanlXT5OZH5Iz8aW1xBSRtfNocOrCe4vZmV1AZMpMqPa0rNijrj-3HGJWq7CdyzgKolf4nN3LjbOCat.RLNSgGS079yLxEJ5homy5J-jhswBmkwlKKknz3lGd46BO.pDZqVILfF13njnnsu550COo4lz.lmr9DOuWIVIBeb8xuQRJqfwYO.WRHi4I-UJ-8dCPicngGAFyrzkJ7dKX-VIRVGstKE07VcjZZ-1XLsZaxiOF9jL-cu6bqZyW32mtRGYd0gtmcMGY-Pq7AF292e4St0d4BkkY8iZTBbKd.dflYfbgThmrg5YvUqDnz6PwtVs7cXG3SNYW8fVVd9dSh5XdAMVZLyzNnDKr2-OmgLyJVAVsz7vlGAPSbXSZiLCxCwsfPKkDJJJd1pCNKXexWDoeViVWYHxaqAOQXZK16DTloF5fc2WwxWT5dzBJwScPUhW.6q4mAZwL3TBv09ztVETJCGWaFg8kY2lE1fFZvIZTgLsyw7a-aLas4PBsGwnF.SJvGyCjsZsznU9x5Gq8RpmNLMXZtY4zvs7g88lngZNe8ZrPGfJcvFdsZRaNikWxBgqGhyddBHe6DqavvsEOnYp9IJwnTX3oaw3j6AeiwLcAbD9Sp3lwzVZrvUGUSJqFjTIW76.Ww3HeJEogBh8WGg9trg2OXjnSxhoDFeHwr27AtVH9BtdfjOUpV9qZJdm2qE0Sh0RnNEa4NcqVuGPdyUXAShVKjgK7huXFNZy0mAE8yHlmVdDBHfCTlGrlyjgtjKbOMEtmzDDtld4rFzG3tWSPs-7MSDxz2tYgeOMCb-qzC3rE5eEh5AcTsgbFBmcYd.LjI5yXv9O5ugUv2LZSFeFCMmNzwYZ1IstpE18Ibfqa2ltbQZj56rOSJAHp6IEnFrjljrz7xZunHMW0FlBWF2SE110Tt0Sofnutv2Mwjzh8hFqishjEm-di8WVZI9WATr1BAAEZgsCXy5u6uRdnoDCl.3DD6Z8Gp5OxGL4m4ovtXy4rXO-Z0Qu4nCNHIeTlQq.i9VeJ-AfeGrBLluqe1duaF95f1hNUwGeZKCFqP3j1e1qqLxCsbsO5UfSbdTuRY.sSciidTY-Vu4-H.p4DmElgFmDp.5-sQV1sWWDNaaPIPGOIE7XTYC2MeeQrawhrk94AppKJxvnegNSIEC-F.yp0wQd7Y.pai6KSV4rLfzNM-6MKnaGk9iljsTZngqeLNHIydh2-Q0Pfz6ErQzgWp5aWhhTjU4TAWcu6lfKVuLSRXnaowhcsx9DB7deLyNs.FVOx1K07vYkzwcrvqBbgJytcvqdaGaS5n-c3pj5ezRZ5gR2t.-cqBNuY1EvNelHiXmC.Au5x2FoD2ObRYqKkf5N.vsXWdNsZl-2vHW61H859zdMdEbJ7dsItaJJdFhHY3T9SvUH17MWeq1VtkKKQ6EnqCt0DnnSYUhgYqbVD-WBgDQj-564sDybz2f-xHCgfUSo83uNWubdBCr-cQikyFY.q6wyy5u07DGqJGMdlS9EhREDUZ1Ldb00l1pRY9J8gWkYcTk-sStLeUkvq13fn63yxshT6JHHnby3Y6DeNjITZmpJ-W6BjFunraxcmne67sk1tF7ZPSBhnJAL6sJmrw2x.68foHiG9vW6lUuvESCrDpGVQH3kDUngEeVwvqsYhoclDW6IlPVn2QD1KJJ.4mSDC5qxoAB8RwAqTuedy0c2xzBWEGaVQwGkWr11uulv2M0l6pa01cLJKxBvhbdYdbPvFZZ5sYIqz6K6XOSUpAQ4nlzfFP8k-icXuvuYlWhSl5Wo2zmrFMNRoUIMe6R7qD4YCQbn5dGevUY-TESkJOnZ4rvQLzh188R4kaLDyb1SW.xmLoeuMfjNbWN2LLjmHa36GQYEqMqWfrCbC1x-PRWEw0eVNmqNOFrpIQY20U5XbzvyhclJdoHMm.v-2YwDVGa-OlETHrtxx-Rwsvm9S6o-eu9ukknucfARt1TUeJn6eZ9WuuCZ-IqFwEJzB7BmL6CvWyCJFkeqUVvoMuHmZtXXmTY7LYqpoE1fHLfIMbtfzTzQeXOr6K5MsjzwUaszROpy9yUp8LwZ77iVeY7hs9mYQ.tiH4m-asSQG5HssKkbMoisKLwvHUr.nALH5i-5t9gcAec2sO5wiyupIkm5mxNMNBonuUMUq.NccklU4JeqNJSWI7y8niDp43U5H1lUpbwsFot59hEwDhOtGX81J-4a9y4fV.wtfdJN2rV2MRMrgxX..qWX231tphH9Oy-YNyshbd5B.AKBzEC1E3Nwit9-QrWFvMrSOKnBUpDfpRMe9boI-JP5TFXjqtppi6K3-x2V6qVYYiD9A0Lgyn-T.R07DR4363vd8lrd9v6gyfsrGeomMtnwzE6DQKI3cJwcxAAMHsYbSkqI-g1DFdI43RkpwoSLDWd1c9PK8573Y8hbigYmnC7b9WA.lNbpqNQEm8YPNJEgaArZ.XGt3mZrWB2hIqXDh993pglilE1bAK7YhwbRMWFzfjYlW30j6gvj-iPMxPwyWrLpb3XJJI8ljPNs33yej39b4bdoNsmwz97rxwWmTIrTNKa0l2lUgBkyHERug5DKlRR.7kf5bUQwvtEZAAB8GkUtLS5YZ0Oo6eht.95toiYnCGgGcfiWLma6-WHf-GKs0cfFx5FmNUKryyUG-68aVJz495KfOkyHlFHM9DEZEHVbGuz3mPA9pCnyJNXAcLsI-3YT9mGC9NMeEx.rt2PZmVT5jabpkL1Ln9UQllIslJP5Y8cM7bpmEG960neT-rCcG74Rn0avZaLZXw1H2AcVEfe62ZXs63FLHF-zm4eesHQgaGUNyzM.d.F2FWrEGRWvtwpe5i-q1fS87S4nSuPG-b0XlxJ65O6c1xC5ba8krUwPt3zuu1ed7h5GM4lRABWpK3T5b894qvWwa8XPXjIVanZb10ne8-z7PFmaSScVO1qSGvzLg.Pmdr1brYKTltBJ20Ijph9ZKwwK.IGpfX.0Xn5lOrlwrMFf9SDrX9JLJsYyPhMrZsox8JhZJG1FN7nijIy0H2RguJZX7vg5cuSOxi3dZEtA0HusAcbGM6-P8NAF1lh4YiZZKbPyJaaKD2q-KtOBoh.xWDFAT9krBdHkVeWZYjHLeaM1uCPwx1uF.iFpAfC0NuKcKhrJIm-QPzRTGjDLaMqvSuuhCY3RDLE75SmwlCoMeX4gO5tgcO6c7Wrw-FGC6pJMzixSLwRUkCdy52N5Dedse2iQo8qH0N8wV1leUC.T2mjWscV5-LoLy1.nr7LobAl2CQcMHbA8cUVqzHipczyxBu8DiwPh3dMSSoduTmxCkkzH97kw62gwMhNsaUv6ssQQwC7X4lmkZMPWdA5slIu49QXL2F3jYDA5IUYHX14puF-ZhNZe9LS17V30OKm3SGd6Zi0kvOK1JuJbWFjC7CwWuetbdnut1VhbBkw0B2VT8sBNIxezApqRpfjhvN4mvILcDvMuUq4l.plJI=";
 
 interface AppContext {
   wid?: string;
@@ -40,6 +42,8 @@ interface AppContext {
 interface QrState {
   ticket: string;
   qrToken: string;
+  clientSecret: string;
+  ttwidMigrationTicket?: string;
   cookies: Record<string, string>;
   deviceId: string;
   verifyFp: string;
@@ -74,14 +78,17 @@ function parseAppContext(html: string): AppContext {
   }
 }
 
-function loginPairs(state: {
-  deviceId: string;
-  verifyFp: string;
-  region: string;
-  token?: string;
-}): [string, string][] {
-  const browserVersion = TIKTOK_UA.replace(/^Mozilla\//, "");
-  const sharkExtra = JSON.stringify({
+/** Official web login QR: 8 random chars from 0-9 A-Z, placed in next_url as client_secret. */
+function randomClientSecret(): string {
+  const alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  let out = "";
+  for (const byte of bytes) out += alphabet[byte % alphabet.length]!;
+  return out;
+}
+
+function sharkExtra(state: { deviceId: string; verifyFp: string; region: string }): string {
+  return JSON.stringify({
     aid: 1459,
     app_name: "Tik_Tok_Login",
     channel: "tiktok_web",
@@ -97,7 +104,7 @@ function loginPairs(state: {
     browser_language: "en-US",
     browser_platform: "MacIntel",
     browser_name: "Mozilla",
-    browser_version: browserVersion,
+    browser_version: TIKTOK_UA.replace(/^Mozilla\//, ""),
     browser_online: true,
     verifyFp: state.verifyFp,
     app_language: "en",
@@ -110,39 +117,42 @@ function loginPairs(state: {
     user_is_login: false,
     data_collection_enabled: false,
   });
-  const pairs: [string, string][] = [
-    ["next", encodeURIComponent(TIKTOK_ORIGIN)],
-    ["multi_login", "1"],
-    ["did", state.deviceId],
-    ["locale", "en-US"],
-    ["app_language", "en"],
-    ["aid", "1459"],
-    ["account_sdk_source", "web"],
-    ["sdk_version", "2.1.12-tiktok"],
-    ["language", "en-US"],
-    ["verifyFp", state.verifyFp],
-    ["target_aid", ""],
-    ["standalone_aid", ""],
-    ["shark_extra", encodeURIComponent(sharkExtra)],
-  ];
-  if (state.token) pairs.push(["token", encodeURIComponent(state.token)]);
-  return pairs;
 }
 
-function signedLoginQuery(pairs: [string, string][], msToken = ""): string {
-  const signed = signRequest(pairs, {
+/** Query pairs of the official TikTok account SDK (unified_sdk=1, sdk_version 1.0.19, etc.). */
+function accountSdkPairs(
+  state: { deviceId: string; verifyFp: string; region: string },
+  extra: [string, string][],
+): [string, string][] {
+  return [
+    ["aid", "1459"],
+    ["multi_login", "1"],
+    ["did", state.deviceId],
+    ["account_sdk_source", "web"],
+    ["sdk_version", '"1.0.19"'],
+    ["language", "en"],
+    ["unified_sdk", "1"],
+    ["verifyFp", state.verifyFp],
+    ["shark_extra", encodeURIComponent(sharkExtra(state))],
+    ["target_aid", ""],
+    ["standalone_aid", ""],
+    ...extra,
+  ];
+}
+
+function signedLoginQuery(pairs: [string, string][]): string {
+  return signRequest(pairs, {
     userAgent: TIKTOK_UA,
-    msToken,
+    msToken: "",
     envCode: 65,
     ubCode: 14,
     scmVersion: LOGIN_SCM_VERSION,
     page: "www.tiktok.com/",
-  });
-  return signed.query;
+  }).query;
 }
 
-function qrHeaders(csrfToken: string, cookies: Record<string, string>): Record<string, string> {
-  return {
+function qrHeaders(ttwidTicket: string | undefined, cookies: Record<string, string>): Record<string, string> {
+  const headers: Record<string, string> = {
     "User-Agent": TIKTOK_UA,
     Accept: "application/json, text/javascript",
     "Accept-Language": "en-US,en;q=0.9",
@@ -159,9 +169,12 @@ function qrHeaders(csrfToken: string, cookies: Record<string, string>): Record<s
     "tt-ticket-guard-public-key": LOGIN_TICKET_GUARD_PUBLIC_KEY,
     "tt-ticket-guard-version": "2",
     "tt-ticket-guard-web-version": "1",
-    "x-tt-passport-csrf-token": csrfToken,
+    "x-mssdk-info": LOGIN_MSSDK_INFO,
+    "x-tt-passport-csrf-token": "",
     Cookie: cookieHeader(cookies),
   };
+  if (ttwidTicket) headers["x-tt-passport-ttwid-ticket"] = ttwidTicket;
+  return headers;
 }
 
 async function requestWithJar(
@@ -200,6 +213,58 @@ async function fetchLoginPage(fetchImpl: typeof fetch, jar: Record<string, strin
   }
 }
 
+/** Rebuilds qrcode_index_url exactly like TikTok's login page: client_secret + app_type + shorten. */
+function officialQrTarget(indexUrl: string, clientSecret: string): string {
+  const url = new URL(indexUrl);
+  const nextUrl = url.searchParams.get("next_url") || `${TIKTOK_ORIGIN}/passport/web/scan_qrcode/`;
+  const params = new URLSearchParams();
+  for (const [key, value] of url.searchParams) {
+    if (key !== "next_url") params.append(key, value);
+  }
+  params.append("app_type", "m");
+  params.append("next_url", `${nextUrl}?client_secret=${clientSecret}`);
+  return `${url.origin}${url.pathname}?${params.toString()}`;
+}
+
+async function shortenQrUrl(
+  fetchImpl: typeof fetch,
+  target: string,
+  cookies: Record<string, string>,
+): Promise<string> {
+  try {
+    const response = await requestWithJar(
+      fetchImpl,
+      SHORTEN_URL,
+      {
+        method: "POST",
+        headers: {
+          "User-Agent": TIKTOK_UA,
+          Accept: "application/json, text/plain, */*",
+          "Content-Type": "application/x-www-form-urlencoded",
+          Referer: LOGIN_PAGE,
+          Origin: TIKTOK_ORIGIN,
+          Cookie: cookieHeader(cookies),
+        },
+        body: new URLSearchParams({
+          belong: "tiktok-webapp-qrcode",
+          persist: "0",
+          expired_time: "3600",
+          targets: target,
+        }).toString(),
+      },
+      cookies,
+    );
+    if (!response.ok) return target;
+    const body = (await response.json().catch(() => null)) as {
+      data?: Array<{ short_url?: string }>;
+    } | null;
+    const shortUrl = body?.data?.[0]?.short_url;
+    return typeof shortUrl === "string" && shortUrl ? shortUrl : target;
+  } catch {
+    return target;
+  }
+}
+
 async function startQrLogin(
   ticket: string,
   fetchImpl: typeof fetch,
@@ -211,14 +276,18 @@ async function startQrLogin(
     const deviceId = context.wid || cookies.ttwid?.split("|")[2] || randomDeviceId();
     const verifyFp = randomVerifyFp();
     const region = context.region || "US";
-    const csrfToken = cookies.tt_csrf_token || context.csrfToken || "";
-    const pairs = loginPairs({ deviceId, verifyFp, region });
-    const query = signedLoginQuery(pairs, cookies.msToken ?? "");
+    const stateBase = { deviceId, verifyFp, region };
+    const query = signedLoginQuery(
+      accountSdkPairs(stateBase, [
+        ["next", encodeURIComponent(TIKTOK_ORIGIN)],
+        ["browser_name", "Mozilla"],
+      ]),
+    );
 
     let response = await requestWithJar(
       fetchImpl,
       `${TIKTOK_ORIGIN}/passport/web/get_qrcode/?${query}`,
-      { headers: qrHeaders(csrfToken, cookies) },
+      { headers: qrHeaders(undefined, cookies) },
       cookies,
     );
     let body = (await response.json().catch(() => null)) as {
@@ -227,11 +296,12 @@ async function startQrLogin(
         token?: string;
         qrcode_index_url?: string;
         expire_time?: number;
+        ttwid_migration_ticket?: string;
       };
     } | null;
 
     if (!body?.data?.token || !body.data.qrcode_index_url) {
-      // Fallback: the shorter well-known get_qrcode request still works when the signed variant is refused.
+      // Fallback: the shorter get_qrcode request still returns a usable token + qrcode_index_url.
       response = await requestWithJar(
         fetchImpl,
         `${TIKTOK_ORIGIN}/passport/web/get_qrcode/?next=${encodeURIComponent(TIKTOK_ORIGIN)}&aid=1459`,
@@ -241,7 +311,7 @@ async function startQrLogin(
             "User-Agent": TIKTOK_UA,
             Accept: "application/json, text/javascript",
             Referer: LOGIN_PAGE,
-            "x-tt-passport-csrf-token": csrfToken,
+            "x-tt-passport-csrf-token": "",
           },
         },
         cookies,
@@ -252,15 +322,21 @@ async function startQrLogin(
     const data = body?.data;
     if (body?.message !== "success" || !data?.token || !data.qrcode_index_url) return null;
 
+    const clientSecret = randomClientSecret();
+    const target = officialQrTarget(data.qrcode_index_url, clientSecret);
+    const content = await shortenQrUrl(fetchImpl, target, cookies);
     const state: QrState = {
       ticket,
       qrToken: data.token,
+      clientSecret,
+      ttwidMigrationTicket:
+        typeof data.ttwid_migration_ticket === "string" ? data.ttwid_migration_ticket : undefined,
       cookies,
       deviceId,
       verifyFp,
       region,
       odinId: context.odinId,
-      csrfToken: cookies.tt_csrf_token || csrfToken,
+      csrfToken: cookies.tt_csrf_token || context.csrfToken || "",
       abTest: context.abTest,
       expireAt:
         typeof data.expire_time === "number" && data.expire_time > 0
@@ -268,7 +344,7 @@ async function startQrLogin(
           : Date.now() + 60_000,
     };
     return {
-      content: data.qrcode_index_url,
+      content,
       token: toBase64Url(JSON.stringify(state)),
     };
   } catch {
@@ -331,9 +407,11 @@ function mergeSessionFields(data: Record<string, unknown> | undefined, jar: Reco
       Object.assign(jar, parseCookies(value));
     }
   }
-  for (const key of ["sessionid", "session_id"]) {
-    const value = data[key];
-    if (typeof value === "string" && value && !jar.sessionid) jar.sessionid = value;
+  for (const keys of [["sessionid", "session_id"], ["sessionid_ss", "session_id_ss"]]) {
+    for (const key of keys) {
+      const value = data[key];
+      if (typeof value === "string" && value && !jar[key]) jar[key] = value;
+    }
   }
   const auth = data.auth;
   if (auth && typeof auth === "object") {
@@ -363,19 +441,18 @@ async function checkQrLogin(
   }
 
   try {
-    const pairs = loginPairs({
-      deviceId: state.deviceId,
-      verifyFp: state.verifyFp,
-      region: state.region,
-      token: state.qrToken,
-    });
-    const query = signedLoginQuery(pairs, state.cookies.msToken ?? "");
+    const query = signedLoginQuery(
+      accountSdkPairs(state, [
+        ["next", encodeURIComponent(TIKTOK_ORIGIN)],
+        ["token", encodeURIComponent(state.qrToken)],
+      ]),
+    );
     const response = await requestWithJar(
       fetchImpl,
-      `${QR_API}?${query}`,
+      `${CHECK_QR_URL}?${query}`,
       {
         redirect: "manual",
-        headers: qrHeaders(state.cookies.tt_csrf_token || state.csrfToken, state.cookies),
+        headers: qrHeaders(state.ttwidMigrationTicket, state.cookies),
       },
       state.cookies,
     );
@@ -386,7 +463,7 @@ async function checkQrLogin(
     if (response.status >= 300 && response.status < 400 && redirectHeader) {
       await response.body?.cancel().catch(() => {});
       try {
-        await followRedirectsForCookies(fetchImpl, new URL(redirectHeader, QR_API).href, cookies);
+        await followRedirectsForCookies(fetchImpl, new URL(redirectHeader, CHECK_QR_URL).href, cookies);
       } catch {
         // fall through to the session check below
       }
@@ -407,6 +484,8 @@ async function checkQrLogin(
         error_code?: number;
         description?: string;
         redirect_url?: string;
+        client_secret?: string;
+        ttwid_migration_ticket?: string;
         session_cookie?: string;
         cookie?: string;
         sessionid?: string;
@@ -432,11 +511,25 @@ async function checkQrLogin(
 
     const rawStatus = body.data?.status;
     const status = typeof rawStatus === "string" ? rawStatus.toLowerCase() : String(rawStatus ?? "");
+    const returnedSecret = typeof body.data?.client_secret === "string" ? body.data.client_secret : "";
+    const secretMismatch =
+      Boolean(returnedSecret) && Boolean(state.clientSecret) && returnedSecret !== state.clientSecret;
+
     if (status === "new" || status === "0") return { status: "pending", ticket: state.ticket };
-    if (status === "scanned" || status === "1") return { status: "scanned", ticket: state.ticket };
+    if (status === "scanned" || status === "1") {
+      if (secretMismatch) return { status: "pending", ticket: state.ticket };
+      return { status: "scanned", ticket: state.ticket };
+    }
     if (status === "expired" || status === "2") return { status: "expired", ticket: state.ticket };
     if (status !== "confirmed" && status !== "3" && status !== "success") {
       return { status: "expired", ticket: state.ticket };
+    }
+    if (secretMismatch) {
+      return {
+        status: "expired",
+        ticket: state.ticket,
+        error: "The TikTok answer could not be verified. Get a new QR code.",
+      };
     }
 
     // The session cookies can arrive with the answer, in the JSON, or after following redirect_url.
@@ -469,11 +562,13 @@ async function finalizeConfirmed(
   cookies: Record<string, string>,
 ): Promise<QrCheck> {
   const account = await fetchAccountInfo(cookies, fetchImpl);
+  const region =
+    (cookies["store-country-code"] || state.region || "US").toUpperCase();
   const session: TiktokSession = {
     v: 1,
     cookies,
     deviceId: state.deviceId,
-    region: state.region,
+    region,
     odinId: state.odinId,
     csrfToken: cookies.tt_csrf_token || state.csrfToken,
     abTest: state.abTest,

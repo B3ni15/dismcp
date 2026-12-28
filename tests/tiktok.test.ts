@@ -172,14 +172,28 @@ describe("TikTok sign-in", () => {
         message: "success",
         data: {
           token,
-          qrcode_index_url: `https://www.tiktok.com/passport/web/scan_index/?token=${token}`,
+          qrcode_index_url: `https://www.tiktok.com/passport/web/scan_index/?aid=1459&hide_nav_bar=1&next_url=https%3A%2F%2Fwww.tiktok.com%2Fpassport%2Fweb%2Fscan_qrcode%2F&token=${token}`,
+          ttwid_migration_ticket: "ttwid-ticket-1",
           expire_time: Math.floor(Date.now() / 1000) + 120,
         },
       });
+    const shortenResponse = () =>
+      Response.json({ code: 0, data: [{ status: "success", short_url: "https://www.tiktok.com/t/TEST/123/" }] });
+    const stateOf = async (id: string) => {
+      const pending = await unseal<{ q: string }>(KEY, "qr:tiktok", id);
+      return JSON.parse(Buffer.from(pending!.q.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8")) as {
+        clientSecret: string;
+        ttwidMigrationTicket: string;
+      };
+    };
 
     async function startQr() {
       const { clientId, signIn } = await startOAuth();
-      answers = [pageWithContext({ wid: "7724136730441745942", region: "HU", odinId: "7724136730441745943", csrfToken: "csrf" }), qrResponse()];
+      answers = [
+        pageWithContext({ wid: "7724136730441745942", region: "HU", odinId: "7724136730441745943", csrfToken: "csrf" }),
+        qrResponse(),
+        shortenResponse(),
+      ];
       const response = await call("/api/oauth/qr/start", json({ service: "tiktok", ...signIn }));
       const data = (await response.json()) as Record<string, any>;
       return { clientId, response, data };
@@ -197,19 +211,36 @@ describe("TikTok sign-in", () => {
       expect(qrCall.url).toContain("X-Dynosaur=");
       expect(qrCall.url).toContain("X-Gnarly=");
       expect(qrCall.url).toContain("X-Bogus=1");
+      expect(qrCall.url).toContain("unified_sdk=1");
+      expect(qrCall.url).toContain("sdk_version=%221.0.19%22");
+      expect(qrCall.url).toContain("browser_name=Mozilla");
       expect(qrCall.url).not.toContain("client_secret");
+      const shortenCall = sent.find((entry) => entry.url.includes("/shorten/"))!;
+      expect(shortenCall).toBeTruthy();
+      const state = await stateOf(data.id);
+      expect(state.clientSecret).toMatch(/^[0-9A-Z]{8}$/);
+      expect(state.ttwidMigrationTicket).toBe("ttwid-ticket-1");
+      const targets = new URLSearchParams(String(shortenCall.init.body)).get("targets") ?? "";
+      const targetUrl = new URL(targets);
+      expect(targetUrl.searchParams.get("app_type")).toBe("m");
+      expect(targetUrl.searchParams.get("next_url")).toBe(
+        `https://www.tiktok.com/passport/web/scan_qrcode/?client_secret=${state.clientSecret}`,
+      );
       const ticket = await unseal<{ n: string }>(KEY, "qr:tiktok", data.id);
       expect(ticket?.n).toBeTruthy();
     });
 
     it("shows pending, scanned, then delivers the confirmed TikTok session", async () => {
       const { clientId, data } = await startQr();
+      const { clientSecret } = await stateOf(data.id);
       answers = [Response.json({ message: "success", data: { status: "new" } })];
       expect(await status(data.id)).toEqual({ status: "pending" });
-      answers = [Response.json({ message: "success", data: { status: "scanned" } })];
+      answers = [Response.json({ message: "success", data: { status: "scanned", client_secret: clientSecret } })];
       expect(await status(data.id)).toEqual({ status: "scanned" });
 
-      const confirmed = new Response(JSON.stringify({ message: "success", data: { status: "confirmed" } }), {
+      const confirmed = new Response(
+        JSON.stringify({ message: "success", data: { status: "confirmed", client_secret: clientSecret, redirect_url: "https://www.tiktok.com" } }),
+        {
         status: 200,
         headers: { "content-type": "application/json" },
       });
@@ -218,6 +249,10 @@ describe("TikTok sign-in", () => {
       answers = [confirmed, accountInfo()];
       const ready = await status(data.id);
       expect(ready).toMatchObject({ status: "ready", account: { name: "Beni", detail: "@beni", avatar: "https://a" } });
+      const statusCall = sent.filter((entry) => entry.url.includes("/check_qrconnect/")).at(-1)!;
+      expect(statusCall.url.startsWith("https://www.tiktok.com/passport/web/check_qrconnect/")).toBe(true);
+      expect(statusCall.url).toContain("unified_sdk=1");
+      expect((statusCall.init.headers as Record<string, string>)["x-tt-passport-ttwid-ticket"]).toBe("ttwid-ticket-1");
       const target = new URL(ready.redirect_to);
       expect(target.searchParams.get("state")).toBe("xyz");
       const issued = await call(
@@ -239,8 +274,8 @@ describe("TikTok sign-in", () => {
 
     it("follows redirect_url after confirmation to collect the session cookies", async () => {
       const { data } = await startQr();
+      const { clientSecret } = await stateOf(data.id);
       const redirectUrl = "https://www.tiktok.com/passport/web/redirect_after_confirm/?x=1";
-      answers = [Response.json({ message: "success", data: { status: "confirmed", redirect_url: redirectUrl } })];
       const hop = new Response(null, {
         status: 302,
         headers: { location: "https://www.tiktok.com/passport/web/final" },
@@ -248,7 +283,12 @@ describe("TikTok sign-in", () => {
       hop.headers.append("set-cookie", "sessionid=abc123secret; Path=/; Domain=.tiktok.com");
       hop.headers.append("set-cookie", "sid_tt=abc123secret; Path=/; Domain=.tiktok.com");
       const final = new Response("<html>ok</html>", { status: 200, headers: { "content-type": "text/html" } });
-      answers = [Response.json({ message: "success", data: { status: "confirmed", redirect_url: redirectUrl } }), hop, final, accountInfo()];
+      answers = [
+        Response.json({ message: "success", data: { status: "confirmed", client_secret: clientSecret, redirect_url: redirectUrl } }),
+        hop,
+        final,
+        accountInfo(),
+      ];
       const ready = await status(data.id);
       expect(ready).toMatchObject({ status: "ready", account: { name: "Beni", detail: "@beni" } });
       expect(sent.some((entry) => entry.url === redirectUrl)).toBe(true);
@@ -257,12 +297,23 @@ describe("TikTok sign-in", () => {
 
     it("accepts a sessionid field in the confirmed answer", async () => {
       const { data } = await startQr();
+      const { clientSecret } = await stateOf(data.id);
       answers = [
-        Response.json({ message: "success", data: { status: "confirmed", sessionid: "abc123secret" } }),
+        Response.json({ message: "success", data: { status: "confirmed", client_secret: clientSecret, sessionid: "abc123secret" } }),
         accountInfo(),
       ];
       const ready = await status(data.id);
       expect(ready).toMatchObject({ status: "ready", account: { name: "Beni" } });
+    });
+
+    it("rejects a confirmation whose client_secret does not match the QR", async () => {
+      const { data } = await startQr();
+      answers = [
+        Response.json({ message: "success", data: { status: "confirmed", client_secret: "WRONG123", sessionid: "abc123secret" } }),
+      ];
+      const rejected = await status(data.id);
+      expect(rejected.status).toBe("expired");
+      expect(rejected.error).toContain("could not be verified");
     });
 
     it("treats rate-limit answers as pending and refuses an unanswered confirmation", async () => {
