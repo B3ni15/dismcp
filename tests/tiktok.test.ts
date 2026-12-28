@@ -323,17 +323,28 @@ describe("TikTok sign-in", () => {
       const { clientSecret } = await stateOf(data.id);
       const idv = Response.json(
         { message: "error", data: { error_code: 2135, description: "Verify it's you" } },
-        { headers: { "x-tt-verify-idv-decision-conf": JSON.stringify({ passport_ticket: "pt-1", extra: [{ pseudo_id: "PID123" }] }) } },
+        {
+          headers: {
+            "x-tt-verify-idv-decision-conf": JSON.stringify({
+              passport_ticket: "pt-1",
+              extra: [
+                { type: 3, pseudo_id: "OTHER", info: "" },
+                { type: 2, pseudo_id: "PID123", info: "b***8@gmail.com" },
+              ],
+            }),
+          },
+        },
       );
       answers = [idv, Response.json({ message: "success" })];
       const first = await status(data.id);
       expect(first).toMatchObject({ status: "verify", id: expect.any(String) });
-      expect(first.message).toContain("code");
+      expect(first.message).toContain("b***8@gmail.com");
       const sendCall = sent.filter((entry) => entry.url.includes("/passport/aaas/authenticate/")).at(-1)!;
       const sendBody = new URLSearchParams(String(sendCall.init.body));
       expect(sendBody.get("action")).toBe("3");
+      expect(sendBody.get("challenge_type")).toBe("2");
       expect(sendBody.get("passport_ticket")).toBe("pt-1");
-      expect(sendBody.get("pseudo_id")).toBe("PID00000000000000000");
+      expect(sendBody.get("pseudo_id")).toBe("PID123");
 
       const confirmed = new Response(
         JSON.stringify({ message: "success", data: { status: "confirmed", client_secret: clientSecret } }),
@@ -360,7 +371,14 @@ describe("TikTok sign-in", () => {
       const { data } = await startQr();
       const idv = Response.json(
         { message: "error", data: { error_code: 2135 } },
-        { headers: { "x-tt-verify-idv-decision-conf": JSON.stringify({ passport_ticket: "pt-1" }) } },
+        {
+          headers: {
+            "x-tt-verify-idv-decision-conf": JSON.stringify({
+              passport_ticket: "pt-1",
+              extra: [{ type: 2, pseudo_id: "PID123", info: "b***8@gmail.com" }],
+            }),
+          },
+        },
       );
       answers = [idv, Response.json({ message: "success" })];
       const first = await status(data.id);

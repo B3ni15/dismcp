@@ -55,6 +55,8 @@ interface QrState {
   /** Identity verification (error_code 2135) state kept between polls. */
   verifyPassportTicket?: string;
   verifyPseudoId?: string;
+  verifyChallengeType?: number;
+  verifyTarget?: string;
   verifyCodeSent?: boolean;
 }
 
@@ -429,9 +431,14 @@ function parseMaybeJson(value: unknown): unknown {
 interface IdvChallenge {
   passportTicket: string;
   pseudoId: string;
+  challengeType: number;
+  target: string;
 }
 
-/** Reads error_code 2135's passport ticket/pseudo id from the header or body. */
+/**
+ * Reads error_code 2135's passport ticket and the email/SMS factor from the decision header.
+ * Factor types: 1 = SMS, 2 = email (actions 1/2 SMS, 3/4 email in AAAS).
+ */
 function extractIdvChallenge(response: Response, data: Record<string, unknown> | undefined): IdvChallenge | null {
   const header = response.headers.get("x-tt-verify-idv-decision-conf");
   const sources: unknown[] = [];
@@ -453,17 +460,59 @@ function extractIdvChallenge(response: Response, data: Record<string, unknown> |
     );
   }
   let passportTicket = "";
-  let pseudoId = "";
+  let fallbackPseudo = "";
+  let chosen: { type: number; pseudoId: string; info: string } | null = null;
   for (const source of sources) {
     if (!passportTicket) passportTicket = findNestedString(source, "passport_ticket") ?? "";
-    if (!pseudoId) pseudoId = findNestedString(source, "pseudo_id") ?? "";
-    if (passportTicket && pseudoId) break;
+    if (!fallbackPseudo) fallbackPseudo = findNestedString(source, "pseudo_id") ?? "";
+    if (!chosen && source && typeof source === "object") {
+      const extras: unknown[] = [];
+      const collect = (value: unknown, depth = 0) => {
+        if (!value || typeof value !== "object" || depth > 5) return;
+        if (Array.isArray(value)) {
+          for (const item of value) collect(item, depth + 1);
+          return;
+        }
+        const record = value as Record<string, unknown>;
+        if (Array.isArray(record.extra)) {
+          for (const item of record.extra) extras.push(item);
+        }
+        for (const nested of Object.values(record)) collect(parseMaybeJson(nested) ?? nested, depth + 1);
+      };
+      collect(source);
+      const factors = extras
+        .map((item) => {
+          if (!item || typeof item !== "object") return null;
+          const record = item as Record<string, unknown>;
+          const type = Number(record.type);
+          const pseudoId = typeof record.pseudo_id === "string" ? record.pseudo_id : "";
+          const info = typeof record.info === "string" ? record.info : "";
+          if (!Number.isFinite(type) || !pseudoId) return null;
+          return { type, pseudoId, info };
+        })
+        .filter((item): item is { type: number; pseudoId: string; info: string } => item !== null);
+      chosen = factors.find((factor) => factor.type === 2) ?? factors.find((factor) => factor.type === 1) ?? null;
+    }
+    if (passportTicket && chosen) break;
   }
   if (!passportTicket && data && typeof data.passport_ticket === "string") {
     passportTicket = data.passport_ticket;
   }
   if (!passportTicket) return null;
-  return { passportTicket, pseudoId: pseudoId || "PID00000000000000000" };
+  if (chosen) {
+    return {
+      passportTicket,
+      pseudoId: chosen.pseudoId,
+      challengeType: chosen.type,
+      target: chosen.info,
+    };
+  }
+  return {
+    passportTicket,
+    pseudoId: fallbackPseudo || "PID00000000000000000",
+    challengeType: 2,
+    target: "",
+  };
 }
 
 function hexEncodeAscii(text: string): string {
@@ -481,15 +530,17 @@ async function aaasAuthenticate(
   action: "send" | "submit",
   code?: string,
 ): Promise<{ ok: boolean; message?: string }> {
+  const challengeType = state.verifyChallengeType === 1 ? 1 : 2;
+  const sendAction = challengeType === 1 ? "1" : "3";
+  const submitAction = challengeType === 1 ? "2" : "4";
   const form = new URLSearchParams();
   form.set("aid", "1459");
-  // The web AAAS endpoint expects this fixed placeholder pseudo_id (same as the web login flow).
-  form.set("pseudo_id", "PID00000000000000000");
+  form.set("pseudo_id", state.verifyPseudoId || "PID00000000000000000");
   form.set("passport_ticket", state.verifyPassportTicket || "");
   form.set("mix_mode", action === "send" ? "0" : "1");
   form.set("fixed_mix_mode", action === "send" ? "0" : "1");
-  form.set("challenge_type", "2");
-  form.set("action", action === "send" ? "3" : "4");
+  form.set("challenge_type", String(challengeType));
+  form.set("action", action === "send" ? sendAction : submitAction);
   if (action === "submit") form.set("code", hexEncodeAscii(code ?? ""));
   try {
     const response = await requestWithJar(
@@ -614,6 +665,8 @@ async function checkQrLogin(
       }
       delete state.verifyPassportTicket;
       delete state.verifyPseudoId;
+      delete state.verifyChallengeType;
+      delete state.verifyTarget;
       delete state.verifyCodeSent;
     }
 
@@ -686,6 +739,8 @@ async function checkQrLogin(
         }
         state.verifyPassportTicket = challenge.passportTicket;
         state.verifyPseudoId = challenge.pseudoId;
+        state.verifyChallengeType = challenge.challengeType;
+        state.verifyTarget = challenge.target || undefined;
         state.verifyCodeSent = false;
         const sent = await aaasAuthenticate(fetchImpl, state, "send");
         if (!sent.ok) {
@@ -698,10 +753,11 @@ async function checkQrLogin(
           };
         }
         state.verifyCodeSent = true;
+        const where = challenge.target ? ` (${challenge.target})` : "";
         return {
           status: "verify",
           ticket: state.ticket,
-          message: "TikTok asked to verify it's you. We sent a code to your email or phone. Enter it below.",
+          message: `TikTok asked to verify it's you. We sent a code to your email or phone${where}. Enter it below.`,
           nextToken: stateToken(),
         };
       }
