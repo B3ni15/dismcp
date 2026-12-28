@@ -54,7 +54,7 @@ export function authErrorResult(
   const body = redactToken(rawBody || "(empty response)", token);
   return toolError(
     [
-      `Discord rejected the request (HTTP ${status}). The Discord token may be missing, expired, or invalid.`,
+      `Discord rejected the request (HTTP ${status}). The Discord token is missing, expired, or was revoked, so you are signed out.`,
       "",
       `Re-authenticate Discord in your MCP client (Claude Code: /mcp) to sign in again. Setup instructions: ${LOGIN_URL}`,
       "dismcp stores no account data; the token is only sent with your requests.",

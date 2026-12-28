@@ -31,6 +31,7 @@ export async function authorizeMcp(
   request: Request,
   key: string | undefined,
   service: Service = DISCORD,
+  fetchImpl: typeof fetch = (input, init) => fetch(input, init),
 ): Promise<{ token: string } | { response: Response }> {
   const token = extractToken(request, service.header);
   if (!token) return { response: unauthorized(request, service, false) };
@@ -41,6 +42,17 @@ export async function authorizeMcp(
   const access = key
     ? await unseal<{ t: string; e?: number }>(key, servicePurpose("access", service.id), token.slice(ACCESS_TOKEN_PREFIX.length))
     : null;
-  const valid = access && (access.e === undefined || access.e > Date.now());
-  return valid ? { token: access.t } : { response: unauthorized(request, service, true) };
+  if (!access || (access.e !== undefined && access.e <= Date.now())) {
+    return { response: unauthorized(request, service, true) };
+  }
+  if (service.checkSession) {
+    let status: Awaited<ReturnType<NonNullable<Service["checkSession"]>>> = "unavailable";
+    try {
+      status = await service.checkSession(access.t, fetchImpl);
+    } catch {
+      status = "unavailable";
+    }
+    if (status === "invalid") return { response: unauthorized(request, service, true) };
+  }
+  return { token: access.t };
 }

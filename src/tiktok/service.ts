@@ -2,7 +2,7 @@ import type { Service } from "../mcp/service";
 import { TiktokClient } from "./client";
 import { ICON } from "./icon";
 import { INSTRUCTIONS } from "./instructions";
-import { TIKTOK_LOGIN, validateTiktokCredential } from "./login";
+import { TIKTOK_LOGIN, checkTiktokSession, validateTiktokCredential } from "./login";
 import { registerMessageTools } from "./tools/messages";
 import { registerProfileTools } from "./tools/profile";
 import { registerRawTools } from "./tools/raw";
@@ -17,6 +17,7 @@ export const TIKTOK: Service<TiktokClient> = {
   header: "X-TikTok-Token",
   upstream: TIKTOK_LOGIN,
   validate: validateTiktokCredential,
+  checkSession: checkTiktokSession,
   instructions: INSTRUCTIONS,
   icon: ICON,
   tools: [

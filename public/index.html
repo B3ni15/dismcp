@@ -506,8 +506,9 @@
             refused by the other.
           </p>
           <p>
-            TikTok access tokens carry the sealed TikTok session cookie jar and last up to 30 days. They end early if
-            TikTok invalidates the session; sign in again in that case. The other two do not expire.
+            TikTok access tokens carry the sealed TikTok session cookie jar and last up to 30 days. Each request checks
+            the session with TikTok; if TikTok has invalidated it, the server answers 401, the refresh is rejected and
+            the client signs out, so sign in again in that case. The other two do not expire.
           </p>
           <p>
             Discord and UniFi also work in clients without OAuth, which can send the credential themselves. The first one found is used:

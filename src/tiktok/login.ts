@@ -13,6 +13,7 @@ import {
   hasLoginCookie,
   parseCookies,
   parseSession,
+  probeAccountInfo,
   randomDeviceId,
   randomVerifyFp,
   serializeSession,
@@ -848,6 +849,17 @@ function sessionTokens(credential: string): UpstreamResult {
   return { ok: true, tokens: { access: stored, refresh: stored, expiresIn: SESSION_TTL_SECONDS } };
 }
 
+/** Cheapest check of a sealed TikTok session: "invalid" signs the MCP client out, "unavailable" does not. */
+export async function checkTiktokSession(
+  credential: string,
+  fetchImpl: typeof fetch = (input, init) => fetch(input, init),
+): Promise<"ok" | "invalid" | "unavailable"> {
+  const session = parseSession(credential);
+  if (!hasLoginCookie(session)) return "invalid";
+  const probe = await probeAccountInfo(session.cookies, fetchImpl);
+  return probe.status;
+}
+
 async function accountFromCredential(credential: string, fetchImpl: typeof fetch): Promise<UpstreamAccount> {
   const session = parseSession(credential);
   if (session.displayName || session.username) {
@@ -866,7 +878,13 @@ export const TIKTOK_LOGIN: Upstream = {
     if (!decoded) return Promise.resolve({ ok: false, rejected: true });
     return Promise.resolve(sessionTokens(decoded));
   },
-  refresh: (_env, refreshToken) => Promise.resolve(sessionTokens(refreshToken)),
+  // A refresh must prove the TikTok session is still alive; a dead session ends the MCP sign-in.
+  refresh: async (_env, refreshToken, fetchImpl) => {
+    const status = await checkTiktokSession(refreshToken, fetchImpl);
+    if (status === "invalid") return { ok: false, rejected: true };
+    if (status === "unavailable") return { ok: false, rejected: false };
+    return sessionTokens(refreshToken);
+  },
 
   qr: {
     start: (_env, ticket, fetchImpl) => startQrLogin(ticket, fetchImpl),
@@ -891,19 +909,18 @@ export async function validateTiktokCredential(
       error: "Those cookies have no sessionid. Copy the full Cookie header while signed in to tiktok.com.",
     };
   }
-  let info: TiktokAccountInfo | null = null;
-  try {
-    info = await fetchAccountInfo(session.cookies, fetchImpl);
-  } catch {
-    info = null;
-  }
-  if (!info) {
+  const probe = await probeAccountInfo(session.cookies, fetchImpl);
+  if (probe.status !== "ok") {
+    if (probe.status === "unavailable") {
+      return { ok: false, status: 503, error: "Could not reach TikTok to check that session. Try again later." };
+    }
     return {
       ok: false,
       status: 401,
       error: "TikTok rejected that session. Sign in to tiktok.com again and copy fresh cookies.",
     };
   }
+  const info: TiktokAccountInfo = probe.account;
   session.username = info.username || session.username;
   session.userId = info.userId || session.userId;
   session.displayName = info.name;

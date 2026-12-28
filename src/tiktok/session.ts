@@ -202,11 +202,20 @@ export function accountFromSession(session: TiktokSession): TiktokAccountInfo {
   };
 }
 
-export async function fetchAccountInfo(
+export type TiktokAccountProbe =
+  | { status: "ok"; account: TiktokAccountInfo }
+  | { status: "invalid" }
+  | { status: "unavailable" };
+
+/**
+ * Checks the session with TikTok. "invalid" means TikTok rejected the session (the user is signed out);
+ * "unavailable" means TikTok could not be reached or failed temporarily, so the session must be kept.
+ */
+export async function probeAccountInfo(
   cookies: Record<string, string>,
   fetchImpl: typeof fetch,
   userAgent = TIKTOK_UA,
-): Promise<TiktokAccountInfo | null> {
+): Promise<TiktokAccountProbe> {
   try {
     const response = await fetchImpl(`${TIKTOK_ORIGIN}/passport/web/account/info/?aid=1459`, {
       headers: {
@@ -218,8 +227,15 @@ export async function fetchAccountInfo(
       },
       signal: AbortSignal.timeout(15_000),
     });
-    if (!response.ok) return null;
-    const body = (await response.json()) as {
+    if (response.status === 429 || response.status >= 500) {
+      await response.body?.cancel().catch(() => {});
+      return { status: "unavailable" };
+    }
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => {});
+      return { status: "invalid" };
+    }
+    let body: {
       message?: string;
       data?: {
         user_id_str?: string;
@@ -229,21 +245,38 @@ export async function fetchAccountInfo(
         avatar_url?: string;
       };
     };
-    if (body.message !== "success" || !body.data) return null;
+    try {
+      body = (await response.json()) as typeof body;
+    } catch {
+      return { status: "unavailable" };
+    }
+    if (body.message !== "success" || !body.data) return { status: "invalid" };
     const data = body.data;
     const userId = data.user_id_str ?? (data.user_id !== undefined ? String(data.user_id) : "");
     const username = data.username ?? "";
-    if (!userId && !username) return null;
+    if (!userId && !username) return { status: "invalid" };
     return {
-      userId,
-      username,
-      name: data.screen_name || username || "TikTok user",
-      detail: username ? `@${username}` : "",
-      avatar: data.avatar_url || null,
+      status: "ok",
+      account: {
+        userId,
+        username,
+        name: data.screen_name || username || "TikTok user",
+        detail: username ? `@${username}` : "",
+        avatar: data.avatar_url || null,
+      },
     };
   } catch {
-    return null;
+    return { status: "unavailable" };
   }
+}
+
+export async function fetchAccountInfo(
+  cookies: Record<string, string>,
+  fetchImpl: typeof fetch,
+  userAgent = TIKTOK_UA,
+): Promise<TiktokAccountInfo | null> {
+  const probe = await probeAccountInfo(cookies, fetchImpl, userAgent);
+  return probe.status === "ok" ? probe.account : null;
 }
 
 export function errorText(error: unknown): string {

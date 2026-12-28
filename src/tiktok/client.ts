@@ -335,7 +335,7 @@ export class TiktokClient {
     const guard = response.headers.get("tt-ticket-guard-result");
     if (response.status === 401 || response.status === 403) {
       return this.fail(
-        `TikTok rejected the request (HTTP ${response.status}). The session may have expired. Sign in to TikTok again in the MCP client.${text ? ` TikTok said: ${text.slice(0, 300)}` : ""}`,
+        `TikTok rejected the request (HTTP ${response.status}). The TikTok session has expired or was signed out, so you are signed out. Sign in to TikTok again in the MCP client (Claude Code: /mcp).${text ? ` TikTok said: ${text.slice(0, 300)}` : ""}`,
       );
     }
     if (response.status === 429) {
@@ -395,7 +395,7 @@ export class TiktokClient {
   async getAccountInfo(): Promise<ToolResult> {
     const info = await fetchAccountInfo(this.session.cookies, this.fetchImpl);
     if (!info) {
-      return this.fail("TikTok did not recognise the session. Sign in again in the MCP client.");
+      return this.fail("TikTok did not recognise the session, so you are signed out. Sign in again in the MCP client (Claude Code: /mcp).");
     }
     this.session.userId = info.userId || this.session.userId;
     this.session.username = info.username || this.session.username;

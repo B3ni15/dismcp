@@ -60,7 +60,7 @@ export class UnifiClient {
     }
 
     if (status === 401) {
-      return fail(`UniFi rejected the API key (HTTP 401). Sign in to the UniFi MCP again with a valid key. Response: ${text}`);
+      return fail(`UniFi rejected the API key (HTTP 401), so you are signed out. Sign in to the UniFi MCP again with a valid key (Claude Code: /mcp). Response: ${text}`);
     }
     if (status === 403) {
       return fail(`The UniFi API key has no access to this (HTTP 403). Check the key's scope and consoles. Response: ${text}`);

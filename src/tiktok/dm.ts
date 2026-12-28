@@ -361,7 +361,7 @@ export class TiktokDm {
     const status = parsed.num(Resp.status);
     if (status !== 0) {
       const desc = parsed.str(Resp.error);
-      if (status === 200005) throw new Error(`${path}: session expired (200005). Sign in to TikTok again.`);
+      if (status === 200005) throw new Error(`${path}: session expired (200005), so you are signed out. Sign in to TikTok again in the MCP client (Claude Code: /mcp).`);
       throw new Error(`${path}: IM error ${status}${desc ? ` ${desc}` : ""}`);
     }
     return parsed.msg(Resp.body)?.msg(cmd) ?? parsed.msg(Resp.body)?.msg(bodyField) ?? Msg.parse(Buffer.alloc(0));

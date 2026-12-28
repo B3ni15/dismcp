@@ -7,6 +7,6 @@ HOW TO USE
 - For anything without its own tool, use unifi_api_request.
 
 ERRORS
-- HTTP 401: the key is invalid or expired. Tell the user to sign in again in their MCP client.
+- HTTP 401: the key is invalid, expired or revoked, so the user is signed out. Tell the user to sign in again in their MCP client.
 - HTTP 403: the key does not cover that console or application.
 - Network tools need console firmware 5.0.3 or newer and an online console.`;

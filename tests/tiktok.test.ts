@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AddTool } from "../src/mcp/service";
 import { authorizeMcp } from "../src/oauth/mcp-auth";
-import { unseal } from "../src/oauth/seal";
+import { seal, unseal } from "../src/oauth/seal";
 import { handleOAuth } from "../src/oauth/server";
 import { DISCORD, TIKTOK } from "../src/services";
 import { TiktokClient } from "../src/tiktok/client";
@@ -126,7 +126,8 @@ describe("TikTok sign-in", () => {
     expect(body.expires_in).toBeGreaterThan(1000);
     expect(JSON.stringify(body)).not.toContain("abc123secret");
     const mcp = new Request(`${BASE}/tiktok/mcp`, { method: "POST", headers: { Authorization: `Bearer ${body.access_token}` } });
-    const auth = await authorizeMcp(mcp, KEY, TIKTOK);
+    answers = [accountInfo()];
+    const auth = await authorizeMcp(mcp, KEY, TIKTOK, upstream);
     if ("response" in auth) throw new Error("expected auth");
     expect(JSON.parse(auth.token)).toMatchObject({ username: "beni", userId: "42" });
     expect("response" in (await authorizeMcp(mcp, KEY, DISCORD))).toBe(true);
@@ -162,11 +163,30 @@ describe("TikTok sign-in", () => {
       }),
     );
     const body = (await issued.json()) as Record<string, any>;
+    answers = [accountInfo()];
     const refreshed = await call(
       "/tiktok/token",
       form({ grant_type: "refresh_token", client_id: clientId, refresh_token: body.refresh_token }),
     );
     expect(refreshed.status).toBe(200);
+
+    // A session TikTok no longer accepts ends the MCP sign-in on refresh (the client drops its tokens).
+    answers = [Response.json({ message: "error" }, { status: 401 })];
+    const dead = await call(
+      "/tiktok/token",
+      form({ grant_type: "refresh_token", client_id: clientId, refresh_token: body.refresh_token }),
+    );
+    expect(dead.status).toBe(400);
+    expect(((await dead.json()) as { error: string }).error).toBe("invalid_grant");
+
+    // A temporary TikTok outage must not sign the user out.
+    answers = [Response.json({ message: "error" }, { status: 503 })];
+    const offline = await call(
+      "/tiktok/token",
+      form({ grant_type: "refresh_token", client_id: clientId, refresh_token: body.refresh_token }),
+    );
+    expect(offline.status).toBe(503);
+    expect(((await offline.json()) as { error: string }).error).toBe("temporarily_unavailable");
 
     answers = [Response.json({ message: "error" }, { status: 401 })];
     const bad = await call(
@@ -175,6 +195,25 @@ describe("TikTok sign-in", () => {
     );
     expect(bad.status).toBe(401);
     expect(JSON.stringify(await bad.json())).not.toContain("expired");
+  });
+
+  it("answers 401 when TikTok has already ended the session behind a sealed token", async () => {
+    const access = `dmcp_${await seal(KEY, "access:tiktok", { t: SESSION, e: Date.now() + 60_000 })}`;
+    const mcp = new Request(`${BASE}/tiktok/mcp`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${access}` },
+    });
+
+    answers = [Response.json({ message: "error" }, { status: 401 })];
+    const rejected = await authorizeMcp(mcp, KEY, TIKTOK, upstream);
+    if (!("response" in rejected)) throw new Error("expected a rejection");
+    expect(rejected.response.status).toBe(401);
+    expect(rejected.response.headers.get("WWW-Authenticate")).toContain('error="invalid_token"');
+
+    answers = [Response.json({ message: "error" }, { status: 503 })];
+    const kept = await authorizeMcp(mcp, KEY, TIKTOK, upstream);
+    if ("response" in kept) throw new Error("a temporary outage must not sign the user out");
+    expect(JSON.parse(kept.token)).toMatchObject({ username: "beni" });
   });
 
   describe("with a QR code", () => {
@@ -280,7 +319,8 @@ describe("TikTok sign-in", () => {
       );
       const { access_token } = (await issued.json()) as { access_token: string };
       const mcp = new Request(`${BASE}/tiktok/mcp`, { method: "POST", headers: { Authorization: `Bearer ${access_token}` } });
-      const auth = await authorizeMcp(mcp, KEY, TIKTOK);
+      answers = [accountInfo()];
+      const auth = await authorizeMcp(mcp, KEY, TIKTOK, upstream);
       if ("response" in auth) throw new Error("expected auth");
       expect(JSON.parse(auth.token).cookies.sessionid).toBe("abc123secret");
     });

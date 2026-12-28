@@ -11,6 +11,9 @@ export type ToolResult = { ok: true; data: unknown } | { ok: false; result: Tool
 
 export type TokenValidation = { ok: true; data: unknown } | { ok: false; status: number; error: string };
 
+/** "invalid" ends the MCP sign-in; "unavailable" keeps it so a temporary outage cannot sign the user out. */
+export type SessionCheck = "ok" | "invalid" | "unavailable";
+
 export interface AddTool<Client> {
   <Schema extends z.ZodType>(definition: {
     name: string;
@@ -35,6 +38,8 @@ export interface Service<Client = any> {
   upstream?: Upstream;
   /** Checks a pasted credential. */
   validate?(credential: string, fetchImpl?: typeof fetch): Promise<TokenValidation>;
+  /** Checks an already issued credential on each MCP request, so an expired upstream session signs the client out. */
+  checkSession?(credential: string, fetchImpl?: typeof fetch): Promise<SessionCheck>;
   instructions: string;
   icon: string;
   tools: ReadonlyArray<(add: AddTool<Client>) => void>;
