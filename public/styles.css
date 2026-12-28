@@ -21,6 +21,7 @@
 .svc-discord { --accent: #9aa3ff; }
 .svc-unifi { --accent: #5cabff; }
 .svc-tiktok { --accent: #ff7f9c; }
+.svc-instagram { --accent: #e1306c; }
 
 /* ---------- Base ---------- */
 
@@ -281,7 +282,7 @@ th { color: var(--muted); font-size: 13.5px; font-weight: 500; }
 .request-info .copy-label { margin-top: 10px; color: var(--muted); font-size: 13px; }
 .request-info code { font-size: 14px; }
 
-.auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 24px; padding: 4px; border: 1px solid var(--line); border-radius: 12px; }
+.auth-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; margin-bottom: 24px; padding: 4px; border: 1px solid var(--line); border-radius: 12px; }
 .auth-tab { min-height: 38px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: 560 14.5px/1 var(--sans); cursor: pointer; }
 .auth-tab:hover { color: var(--ink); }
 .auth-tab.is-active { background: #242427; color: var(--ink); }
@@ -316,6 +317,10 @@ th { color: var(--muted); font-size: 13.5px; font-weight: 500; }
 .token-toggle { padding: 0 14px; border: 0; background: transparent; color: var(--muted); font: 14px var(--sans); cursor: pointer; }
 .token-toggle:hover { color: var(--ink); }
 #panel-token .btn-block { margin-top: 18px; }
+.form-row { margin-bottom: 16px; }
+#panel-password .btn-block { margin-top: 4px; }
+#panel-password > .hint { margin-top: 14px; }
+#ig-two-factor .hint { margin-bottom: 12px; }
 
 .alert { padding: 12px 14px; border: 1px solid; border-radius: 10px; font-size: 14.5px; line-height: 1.5; }
 .alert-error { border-color: #5a2320; background: #140504; color: var(--err); }

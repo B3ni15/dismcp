@@ -2,8 +2,8 @@
  * Stateless "sealed" values: AES-256-GCM over JSON, with the purpose bound as
  * additional data so a blob of one kind can never be used as another.
  */
-export type ServiceId = "discord" | "unifi" | "tiktok";
-type ServiceKind = "code" | "access" | "refresh" | "state" | "qr";
+export type ServiceId = "discord" | "unifi" | "tiktok" | "instagram";
+type ServiceKind = "code" | "access" | "refresh" | "state" | "qr" | "login";
 export type Purpose = "client" | ServiceKind | `${ServiceKind}:${ServiceId}`;
 
 /** Binds sealed values to one service. Discord keeps the original names so issued tokens stay valid. */

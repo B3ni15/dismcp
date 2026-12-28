@@ -45,6 +45,10 @@
     {
       "pattern": "tiktok.mcp.devbeni.lol",
       "custom_domain": true
+    },
+    {
+      "pattern": "instagram.mcp.devbeni.lol",
+      "custom_domain": true
     }
   ],
   "observability": {

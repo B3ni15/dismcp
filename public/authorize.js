@@ -14,9 +14,19 @@
   var authError = $("auth-error");
 
   var tabQr = $("tab-qr");
+  var tabPassword = $("tab-password");
   var tabToken = $("tab-token");
   var panelQr = $("panel-qr");
+  var panelPassword = $("panel-password");
   var panelToken = $("panel-token");
+
+  var igUsername = $("ig-username");
+  var igPassword = $("ig-password");
+  var igPasswordToggle = $("ig-password-toggle");
+  var igPasswordSubmit = $("ig-password-submit");
+  var igTwoFactor = $("ig-two-factor");
+  var igTwoFactorText = $("ig-two-factor-text");
+  var igCode = $("ig-code");
 
   var qrIdle = $("qr-idle");
   var qrActive = $("qr-active");
@@ -44,7 +54,7 @@
   var redirectUri = params.get("redirect_uri") || "";
 
   // The address decides the service; /authorize is the original Discord page.
-  var known = /^(discord|unifi|tiktok)$/;
+  var known = /^(discord|unifi|tiktok|instagram)$/;
   var service = [window.location.pathname.split("/")[1], window.location.hostname.split(".")[0]].filter(function (part) {
     return known.test(part);
   })[0] || "discord";
@@ -114,6 +124,53 @@
       "Allowing lets this client act as your TikTok account: read your profile, videos, comments, feed and direct messages; " +
       "like, comment, follow, send messages, and upload videos through TikTok Studio. Confirm each change in the chat.";
   }
+  if (service === "instagram") {
+    document.title = "Sign in with Instagram – mcp.devbeni.lol";
+    $("service-icon").src = "/icons/instagram.svg";
+    $("service-title").textContent = "Sign in with Instagram";
+    $("service-sub").textContent = "Use your Instagram username and password, or paste cookies.";
+    $("service-name").textContent = "Instagram";
+    $("service-risk").hidden = true;
+    tabPassword.hidden = false;
+    tabQr.hidden = true;
+    tabToken.textContent = "Cookies";
+    $("token-label").textContent = "Instagram cookies or cURL";
+    tokenInput.placeholder = "Paste Cookie header or Copy as cURL";
+    tokenToggle.setAttribute("aria-label", "Show Instagram cookies");
+    $("token-help").textContent =
+      "Paste the Cookie header of a signed-in instagram.com tab, or a DevTools \"Copy as cURL\" command (must include sessionid). It is checked with Instagram and not stored here.";
+    var igCookieHelp = $("instagram-cookie-help");
+    if (igCookieHelp) igCookieHelp.hidden = false;
+    var igCopyCommand = $("copy-instagram-cookie-command");
+    if (igCopyCommand) {
+      igCopyCommand.addEventListener("click", function () {
+        var command = $("instagram-cookie-command").textContent;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(command).then(
+            function () {
+              igCopyCommand.textContent = "Copied!";
+              setTimeout(function () {
+                igCopyCommand.textContent = "Copy console command";
+              }, 1500);
+            },
+            function () {
+              igCopyCommand.textContent = "Copy failed – select and copy manually";
+            },
+          );
+        } else {
+          var range = document.createRange();
+          range.selectNodeContents($("instagram-cookie-command"));
+          var selection = window.getSelection();
+          selection.removeAllRanges();
+          selection.addRange(range);
+        }
+      });
+    }
+    tokenSubmit.textContent = "Continue with cookies";
+    $("consent-hint").textContent =
+      "Allowing lets this client act as your Instagram account: read your profile, posts, Reels, stories, feed, comments, " +
+      "followers and direct messages; like, save, follow, comment, delete comments and send messages. Confirm each change in the chat.";
+  }
   document.body.classList.add("svc-" + service);
 
   // In-memory state only.
@@ -123,7 +180,7 @@
   var pollTimer = null;
   // TikTok hands over a finished sign-in instead of a token.
   var readyRedirect = null;
-  var title = { discord: "Discord", unifi: "UniFi", tiktok: "TikTok" }[service];
+  var title = { discord: "Discord", unifi: "UniFi", tiktok: "TikTok", instagram: "Instagram" }[service];
   var hcaptchaPromise = null;
   var captchaWidgetId = null;
   var captchaSignature = null;
@@ -237,17 +294,23 @@
   }
 
   function setTab(tab) {
-    var isQr = tab !== "token";
+    if (service === "unifi") tab = "token";
+    if (service === "instagram" && tab === "qr") tab = "password";
+    if ((tab === "password" && tabPassword.hidden) || (tab === "qr" && tabQr.hidden)) tab = "token";
     clearError();
-    tabQr.classList.toggle("is-active", isQr);
-    tabQr.setAttribute("aria-selected", isQr ? "true" : "false");
-    tabQr.tabIndex = isQr ? 0 : -1;
-    tabToken.classList.toggle("is-active", !isQr);
-    tabToken.setAttribute("aria-selected", isQr ? "false" : "true");
-    tabToken.tabIndex = isQr ? -1 : 0;
-    panelQr.hidden = !isQr;
-    panelToken.hidden = isQr;
-    if (!isQr && qrId !== null) {
+    var tabs = { qr: tabQr, password: tabPassword, token: tabToken };
+    var panels = { qr: panelQr, password: panelPassword, token: panelToken };
+    ["qr", "password", "token"].forEach(function (name) {
+      var isActive = name === tab;
+      var button = tabs[name];
+      var panel = panels[name];
+      if (!button || !panel) return;
+      button.classList.toggle("is-active", isActive);
+      button.setAttribute("aria-selected", isActive ? "true" : "false");
+      button.tabIndex = isActive ? 0 : -1;
+      panel.hidden = !isActive;
+    });
+    if (tab !== "qr" && qrId !== null) {
       cancelQrSilently();
     }
   }
@@ -255,18 +318,33 @@
   tabQr.addEventListener("click", function () {
     setTab("qr");
   });
+  tabPassword.addEventListener("click", function () {
+    setTab("password");
+  });
   tabToken.addEventListener("click", function () {
     setTab("token");
   });
 
+  function visibleTabs() {
+    return [tabQr, tabPassword, tabToken].filter(function (button) {
+      return !button.hidden;
+    });
+  }
+
   function onTabKeydown(event) {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     event.preventDefault();
-    var toToken = event.currentTarget === tabQr;
-    setTab(toToken ? "token" : "qr");
-    (toToken ? tabToken : tabQr).focus();
+    var list = visibleTabs();
+    var index = list.indexOf(event.currentTarget);
+    if (index < 0) return;
+    var step = event.key === "ArrowRight" ? 1 : -1;
+    var next = list[(index + step + list.length) % list.length];
+    var name = next === tabToken ? "token" : next === tabPassword ? "password" : "qr";
+    setTab(name);
+    next.focus();
   }
   tabQr.addEventListener("keydown", onTabKeydown);
+  tabPassword.addEventListener("keydown", onTabKeydown);
   tabToken.addEventListener("keydown", onTabKeydown);
 
   /* ---------- QR login ---------- */
@@ -756,7 +834,11 @@
     var show = tokenInput.type === "password";
     tokenInput.type = show ? "text" : "password";
     tokenToggle.textContent = show ? "Hide" : "Show";
-    tokenToggle.setAttribute("aria-label", (show ? "Hide " : "Show ") + (service === "unifi" ? "API key" : "token"));
+    tokenToggle.setAttribute(
+      "aria-label",
+      (show ? "Hide " : "Show ") +
+        (service === "unifi" ? "API key" : service === "tiktok" || service === "instagram" ? "cookies" : "token"),
+    );
   });
 
   tokenInput.addEventListener("keydown", function (event) {
@@ -793,12 +875,12 @@
       }
       if (qrId !== null) cancelQrSilently();
       tokenInput.value = "";
-      setToken(token, service === "tiktok" && data.account ? data.account : data);
+      setToken(token, (service === "tiktok" || service === "instagram") && data.account ? data.account : data);
     } catch (error) {
       showError(error instanceof Error ? error.message : "That did not work. Check it and try again.");
     } finally {
       tokenSubmit.disabled = false;
-      tokenSubmit.textContent = service === "tiktok" ? "Continue with cookies" : "Continue";
+      tokenSubmit.textContent = service === "tiktok" || service === "instagram" ? "Continue with cookies" : "Continue";
     }
   }
 
@@ -806,13 +888,106 @@
     void submitToken();
   });
 
+  /* ---------- Instagram password sign-in ---------- */
+
+  var igLoginState = null;
+
+  igPasswordToggle.addEventListener("click", function () {
+    var show = igPassword.type === "password";
+    igPassword.type = show ? "text" : "password";
+    igPasswordToggle.textContent = show ? "Hide" : "Show";
+    igPasswordToggle.setAttribute("aria-label", show ? "Hide password" : "Show password");
+  });
+
+  igUsername.addEventListener("keydown", function (event) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      igPassword.focus();
+    }
+  });
+  igPassword.addEventListener("keydown", function (event) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      void submitInstagramPassword();
+    }
+  });
+  igCode.addEventListener("keydown", function (event) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      void submitInstagramPassword();
+    }
+  });
+  igPasswordSubmit.addEventListener("click", function () {
+    void submitInstagramPassword();
+  });
+
+  async function submitInstagramPassword() {
+    clearError();
+    var username = igUsername.value.trim();
+    var password = igPassword.value;
+    if (!username || !password) {
+      showError("Enter your Instagram username and password.");
+      (username ? igPassword : igUsername).focus();
+      return;
+    }
+    var payload = { username: username, password: password };
+    if (igLoginState) {
+      var code = igCode.value.trim();
+      if (!code) {
+        showError("Enter the verification code first.");
+        igCode.focus();
+        return;
+      }
+      payload.state = igLoginState;
+      payload.code = code;
+    }
+    igPasswordSubmit.disabled = true;
+    igPasswordSubmit.textContent = igLoginState ? "Verifying…" : "Signing in…";
+    try {
+      var res = await postJson("/api/instagram/login", payload);
+      var data = await res.json().catch(function () {
+        return null;
+      });
+      if (!res.ok || !data) {
+        throw new Error((data && data.error) || "Instagram sign-in failed. Check the username and password.");
+      }
+      if (data.status === "two_factor") {
+        igLoginState = data.state;
+        igTwoFactor.hidden = false;
+        igTwoFactorText.textContent = data.message || "Instagram asked for a verification code.";
+        igCode.focus();
+        return;
+      }
+      if (data.status === "ok" && typeof data.credential === "string") {
+        var account = data.account || { name: username, detail: "@" + username, avatar: null };
+        igPassword.value = "";
+        igCode.value = "";
+        igLoginState = null;
+        setToken(data.credential, account);
+        return;
+      }
+      throw new Error((data && data.error) || "Instagram sign-in failed. Try cookies instead.");
+    } catch (error) {
+      showError(error instanceof Error ? error.message : "Instagram sign-in failed.");
+    } finally {
+      igPasswordSubmit.disabled = false;
+      igPasswordSubmit.textContent = igLoginState ? "Verify code" : "Sign in";
+    }
+  }
+
   /* ---------- Consent ---------- */
 
   function setToken(token, user) {
     currentToken = token;
     if (service === "unifi") showUnifiKey("user", user);
-    else if (service === "tiktok") showAccount("user", user.name || "TikTok user", user.detail || "", user.avatar || null);
-    else showDiscordAccount("user", user);
+    else if (service === "tiktok" || service === "instagram") {
+      showAccount(
+        "user",
+        user.name || (service === "instagram" ? "Instagram user" : "TikTok user"),
+        user.detail || "",
+        user.avatar || null,
+      );
+    } else showDiscordAccount("user", user);
     showConsent();
   }
 
@@ -885,7 +1060,7 @@
       requestInfo.hidden = false;
       authPanel.hidden = false;
       showQrIdle();
-      setTab(service === "unifi" ? "token" : "qr");
+      setTab(service === "unifi" ? "token" : service === "instagram" ? "password" : "qr");
     } catch (error) {
       showError(error instanceof Error ? error.message : problem);
     }

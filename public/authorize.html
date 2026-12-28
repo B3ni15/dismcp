@@ -41,8 +41,37 @@
         <div id="auth-panel" hidden>
           <div class="login-body">
             <div id="auth-tabs" class="auth-tabs" role="tablist" aria-label="Sign-in method">
+              <button class="auth-tab" id="tab-password" role="tab" aria-selected="false" aria-controls="panel-password" tabindex="-1" type="button" hidden>Password</button>
               <button class="auth-tab is-active" id="tab-qr" role="tab" aria-selected="true" aria-controls="panel-qr" type="button">QR code</button>
               <button class="auth-tab" id="tab-token" role="tab" aria-selected="false" aria-controls="panel-token" tabindex="-1" type="button">Token</button>
+            </div>
+
+            <div id="panel-password" role="tabpanel" aria-labelledby="tab-password" hidden>
+              <div class="form-row">
+                <label class="field-label" for="ig-username">Instagram username</label>
+                <div class="token-field">
+                  <input id="ig-username" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="Username">
+                </div>
+              </div>
+              <div class="form-row">
+                <label class="field-label" for="ig-password">Password</label>
+                <div class="token-field">
+                  <input id="ig-password" type="password" autocomplete="current-password" placeholder="Password">
+                  <button class="token-toggle" id="ig-password-toggle" type="button" aria-label="Show password">Show</button>
+                </div>
+              </div>
+              <div id="ig-two-factor" class="form-row" hidden>
+                <p class="hint" id="ig-two-factor-text"></p>
+                <label class="field-label" for="ig-code">Verification code</label>
+                <div class="token-field">
+                  <input id="ig-code" type="text" inputmode="numeric" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" placeholder="Code from your authenticator or SMS">
+                </div>
+              </div>
+              <button id="ig-password-submit" class="btn btn-primary btn-block" type="button">Sign in</button>
+              <p class="hint">
+                Instagram may ask for a two-factor code or a security check. The password is sent once to Instagram and
+                is not stored here.
+              </p>
             </div>
 
             <div id="panel-qr" role="tabpanel" aria-labelledby="tab-qr">
@@ -108,6 +137,24 @@
                 </p>
                 <pre><code id="tiktok-cookie-command">copy(Services.cookies.cookies.filter(c =&gt; c.host.includes("tiktok.com")).map(c =&gt; c.name + "=" + c.value).join("; "))</code></pre>
                 <button id="copy-tiktok-cookie-command" class="btn btn-secondary btn-small" type="button">Copy console command</button>
+                <p class="hint">
+                  Ha ehelyett a sima F12-es konzolt használod, a fenti parancs helyett a <strong>Network → Copy as cURL</strong> módot válaszd –
+                  az minden böngészőben működik, és a HttpOnly <code>sessionid</code>-t is tartalmazza.
+                </p>
+              </div>
+              <div id="instagram-cookie-help" hidden>
+                <p class="hint">
+                  Instagram's <code>sessionid</code> cookie is HttpOnly, so a normal page console cannot read it.
+                  Easiest: open <strong>instagram.com</strong> while signed in, press <strong>F12 → Network</strong>, reload,
+                  right-click the first request → <strong>Copy → Copy as cURL</strong>, then paste it below. The Cookie header is extracted automatically.
+                </p>
+                <p class="hint">
+                  Firefox / Zen console parancs (csak a privilegizált <strong>Browser Toolbox</strong> konzoljában működik, a sima F12-es Web Console-ban a <code>Services</code> nem érhető el):
+                  <code>about:config</code> → <code>devtools.chrome.enabled</code> = <code>true</code>, újraindítás után
+                  <strong>Tools → Browser Tools → Browser Toolbox → Console</strong>, majd:
+                </p>
+                <pre><code id="instagram-cookie-command">copy(Services.cookies.cookies.filter(c =&gt; c.host.includes("instagram.com")).map(c =&gt; c.name + "=" + c.value).join("; "))</code></pre>
+                <button id="copy-instagram-cookie-command" class="btn btn-secondary btn-small" type="button">Copy console command</button>
                 <p class="hint">
                   Ha ehelyett a sima F12-es konzolt használod, a fenti parancs helyett a <strong>Network → Copy as cURL</strong> módot válaszd –
                   az minden böngészőben működik, és a HttpOnly <code>sessionid</code>-t is tartalmazza.
