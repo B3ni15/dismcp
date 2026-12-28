@@ -55,6 +55,10 @@ export function registerMessageTools(add: AddTool): void {
       conversation_short_id: z.string().min(1),
       server_message_id: z.string().min(1).describe("serverMessageId of the message."),
       emoji: z.string().max(16).nullable().describe("Emoji to set, or null to remove the reaction."),
+      index: z
+        .string()
+        .optional()
+        .describe("Message index from tiktok_get_messages; lets the tool find older messages beyond the latest 50."),
     }),
     handler: (args, client) =>
       client.reactToMessageById(
@@ -62,6 +66,7 @@ export function registerMessageTools(add: AddTool): void {
         args.conversation_short_id,
         args.server_message_id,
         args.emoji,
+        args.index,
       ),
   });
 }

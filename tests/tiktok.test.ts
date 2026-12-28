@@ -612,6 +612,68 @@ describe("TikTok tools", () => {
     expect(listed.calls[1]!.url).toContain("https://im-api.tiktok.com/v2/message/get_by_user_init?");
   });
 
+  it("reacts to an older message by index and reports rejected reactions", async () => {
+    const varint = (value: bigint | number): number[] => {
+      let v = typeof value === "bigint" ? value : BigInt(value);
+      const out: number[] = [];
+      do {
+        const byte = Number(v & 127n);
+        v >>= 7n;
+        out.push(v ? byte | 128 : byte);
+      } while (v);
+      return out;
+    };
+    const int = (field: number, value: bigint | number) => [...varint((BigInt(field) << 3n) | 0n), ...varint(value)];
+    const bytes = (field: number, value: string | number[]) => {
+      const data = typeof value === "string" ? [...new TextEncoder().encode(value)] : value;
+      return [...varint((BigInt(field) << 3n) | 2n), ...varint(data.length), ...data];
+    };
+    const imReply = (cmd: number, body: number[]) =>
+      new Response(
+        Uint8Array.from([...int(3, 0), ...bytes(6, bytes(cmd, body))]),
+        { headers: { "content-type": "application/x-protobuf" } },
+      );
+    const message = [
+      ...bytes(1, "0:1:6670757514403561477:7070527906775155717"),
+      ...int(3, 7634984296205895190n),
+      ...int(4, 1777658311391459n),
+      ...int(5, 7570994008601248022n),
+      ...int(6, 8),
+      ...int(7, 6670757514403561477n),
+      ...bytes(8, JSON.stringify({ itemId: "7631190702139002119" })),
+      ...int(10, 1760000000000000n),
+    ];
+    const imApiPage = `<script id="api-domains" type="application/json">${JSON.stringify({ imApi: "https://im-api.tiktok.com" })}</script>`;
+    const args = {
+      conversation_id: "0:1:6670757514403561477:7070527906775155717",
+      conversation_short_id: "7570994008601248022",
+      server_message_id: "7634984296205895190",
+      emoji: "❤️",
+      index: "1777658311391459",
+    };
+
+    const ok = await run(
+      "tiktok_react_message",
+      args,
+      new Response(imApiPage, { headers: { "content-type": "text/html" } }),
+      imReply(301, bytes(1, message)),
+      imReply(705, int(1, 0)),
+    );
+    expect(ok.result).toEqual({ ok: true, data: { ok: true, status: 0 } });
+    expect(ok.calls[1]!.url).toContain("https://im-api.tiktok.com/v1/message/get_by_conversation?");
+    expect(ok.calls[2]!.url).toContain("https://im-api.tiktok.com/v1/message/set_property?");
+
+    const rejected = await run(
+      "tiktok_react_message",
+      args,
+      new Response(imApiPage, { headers: { "content-type": "text/html" } }),
+      imReply(301, bytes(1, message)),
+      imReply(705, int(1, 2)),
+    );
+    expect(rejected.result.ok).toBe(false);
+    expect(rejected.result.result.content[0].text).toContain("TikTok rejected the reaction (status 2)");
+  });
+
   it("exposes the raw API escape hatch and blocks unsafe paths", async () => {
     const good = await run(
       "tiktok_api_request",

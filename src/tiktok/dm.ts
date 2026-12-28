@@ -459,7 +459,9 @@ export class TiktokDm {
     }
     const body = new Writer().msg(1, target).bytes(2, "deprecated").finish();
     const response = await this.im("/v1/message/set_property", Cmd.SetMessageProperty, body);
-    return { ok: response.num(1) <= 1, status: response.num(1) };
+    const status = response.num(1);
+    if (status > 1) throw new Error(`/v1/message/set_property: TikTok rejected the reaction (status ${status})`);
+    return { ok: true, status };
   }
 
   async getUsers(uids: string[]) {

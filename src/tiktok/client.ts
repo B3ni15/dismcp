@@ -1175,15 +1175,32 @@ export class TiktokClient {
     conversationShortId: string,
     serverMessageId: string,
     emoji: string | null,
+    index?: string,
   ): Promise<ToolResult> {
-    const page = await this.getMessages(conversationId, conversationShortId, { limit: 50 });
-    if (!page.ok) return page;
-    const messages = ((page.data as { messages?: DmMessage[] } | null)?.messages ?? []) as DmMessage[];
-    const message = messages.find((entry) => entry.serverMessageId === serverMessageId);
-    if (!message) {
-      return this.fail("Message not found in the latest 50 messages of that conversation.");
+    const ctx = await this.dm();
+    if (!ctx.ok) return ctx.result;
+    try {
+      let messages: DmMessage[];
+      if (index !== undefined) {
+        const before = (BigInt(index) + 1n).toString();
+        const page = await ctx.dm.getMessages(conversationId, conversationShortId, { limit: 1, before });
+        messages = page.messages;
+      } else {
+        const page = await ctx.dm.getMessages(conversationId, conversationShortId, { limit: 50 });
+        messages = page.messages;
+      }
+      const message = messages.find((entry) => entry.serverMessageId === serverMessageId);
+      if (!message) {
+        return this.fail(
+          index !== undefined
+            ? "Message not found at that index in the conversation."
+            : "Message not found in the latest 50 messages of that conversation. Pass index from tiktok_get_messages to react to an older message.",
+        );
+      }
+      return { ok: true, data: await ctx.dm.setReaction(message, emoji) };
+    } catch (error) {
+      return this.fail(errorText(error));
     }
-    return this.reactToMessage(message, emoji);
   }
 
   async markConversationRead(conversationId: string, conversationShortId: string, index: string): Promise<ToolResult> {
