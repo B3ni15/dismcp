@@ -95,6 +95,18 @@
                 <button id="token-toggle" class="token-toggle" type="button" aria-label="Show token">Show</button>
               </div>
               <p id="token-help" class="hint">Use this if you can't scan the code. It is checked with Discord and not stored here.</p>
+              <div id="tiktok-cookie-help" hidden>
+                <p class="hint">
+                  TikTok's <code>sessionid</code> cookie is HttpOnly, so a normal page console cannot read it.
+                  Easiest: open <strong>tiktok.com</strong> while signed in, press <strong>F12 → Network</strong>, reload,
+                  right-click the first request → <strong>Copy → Copy as cURL</strong>, then paste it below. The Cookie header is extracted automatically.
+                </p>
+                <p class="hint">
+                  Firefox / Zen: open the <strong>Browser Console</strong> (Ctrl+Shift+J) on tiktok.com and run this to copy all TikTok cookies:
+                </p>
+                <pre><code id="tiktok-cookie-command">copy(Services.cookies.cookies.filter(c =&gt; c.host.includes("tiktok.com")).map(c =&gt; c.name + "=" + c.value).join("; "))</code></pre>
+                <button id="copy-tiktok-cookie-command" class="btn btn-secondary btn-small" type="button">Copy console command</button>
+              </div>
               <button id="token-submit" class="btn btn-primary btn-block" type="button">Continue</button>
             </div>
           </div>

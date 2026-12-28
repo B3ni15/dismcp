@@ -83,7 +83,27 @@ export function absorbSetCookies(headers: Headers, jar: Record<string, string>):
   }
 }
 
-/** Accepts the sealed session JSON or a pasted cookie header string. */
+/**
+ * Extracts the Cookie request header from a "Copy as cURL" command or a raw header line.
+ * HttpOnly cookies (like sessionid) cannot be read by page JavaScript, so DevTools cURL copying is the reliable route.
+ */
+export function extractCookieHeader(input: string): string | null {
+  const text = input.trim();
+  if (!text) return null;
+  const patterns = [
+    /(?:^|\s)(?:-H|--header)\s+(['"])\s*cookie\s*:\s*([\s\S]*?)\1/i,
+    /(?:^|\s)(?:-b|--cookie)\s+(['"])([\s\S]*?)\1/i,
+  ];
+  for (const pattern of patterns) {
+    const match = pattern.exec(text);
+    if (match?.[2]?.trim()) return match[2].trim();
+  }
+  const line = /(?:^|\n)\s*cookie\s*:\s*([^\r\n]+)/i.exec(text);
+  if (line?.[1]?.trim()) return line[1].trim();
+  return null;
+}
+
+/** Accepts the sealed session JSON, a pasted cookie header, or a DevTools "Copy as cURL" command. */
 export function parseSession(credential: string): TiktokSession {
   const trimmed = credential.trim();
   if (trimmed.startsWith("{")) {
@@ -118,10 +138,12 @@ export function parseSession(credential: string): TiktokSession {
       // fall through to cookie header parsing
     }
   }
+  const cookieText = extractCookieHeader(trimmed) ?? trimmed;
+  const cookies = parseCookies(cookieText);
   return {
     v: 1,
-    cookies: parseCookies(trimmed),
-    csrfToken: parseCookies(trimmed).tt_csrf_token,
+    cookies,
+    csrfToken: cookies.tt_csrf_token,
   };
 }
 

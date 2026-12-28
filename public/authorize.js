@@ -77,11 +77,38 @@
     qrImage.alt = "TikTok sign-in QR code";
     $("qr-hint").textContent = "Scan it with the TikTok app, then confirm the sign-in on your phone.";
     tabToken.textContent = "Cookies";
-    $("token-label").textContent = "TikTok cookies";
-    tokenInput.placeholder = "sessionid=...; ttwid=...";
+    $("token-label").textContent = "TikTok cookies or cURL";
+    tokenInput.placeholder = "Paste Cookie header or Copy as cURL";
     tokenToggle.setAttribute("aria-label", "Show TikTok cookies");
     $("token-help").textContent =
-      "Or paste the Cookie header of a signed-in tiktok.com tab (must include sessionid). It is checked with TikTok and not stored here.";
+      "Paste the Cookie header of a signed-in tiktok.com tab, or a DevTools \"Copy as cURL\" command (must include sessionid). It is checked with TikTok and not stored here.";
+    var cookieHelp = $("tiktok-cookie-help");
+    if (cookieHelp) cookieHelp.hidden = false;
+    var copyCommand = $("copy-tiktok-cookie-command");
+    if (copyCommand) {
+      copyCommand.addEventListener("click", function () {
+        var command = $("tiktok-cookie-command").textContent;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(command).then(
+            function () {
+              copyCommand.textContent = "Copied!";
+              setTimeout(function () {
+                copyCommand.textContent = "Copy console command";
+              }, 1500);
+            },
+            function () {
+              copyCommand.textContent = "Copy failed – select and copy manually";
+            },
+          );
+        } else {
+          var range = document.createRange();
+          range.selectNodeContents($("tiktok-cookie-command"));
+          var selection = window.getSelection();
+          selection.removeAllRanges();
+          selection.addRange(range);
+        }
+      });
+    }
     tokenSubmit.textContent = "Continue with cookies";
     $("consent-hint").textContent =
       "Allowing lets this client act as your TikTok account: read your profile, videos, comments, feed and direct messages; " +

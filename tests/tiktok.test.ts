@@ -132,6 +132,17 @@ describe("TikTok sign-in", () => {
     expect("response" in (await authorizeMcp(mcp, KEY, DISCORD))).toBe(true);
   });
 
+  it("accepts a DevTools Copy as cURL command and extracts its Cookie header", async () => {
+    answers = [accountInfo()];
+    const { signIn } = await startOAuth();
+    const curl =
+      "curl 'https://www.tiktok.com/foryou' -H 'cookie: sessionid=abc123secret; sid_tt=abc123secret; ttwid=tw123' -H 'user-agent: Mozilla/5.0' --compressed";
+    const approved = await call("/api/oauth/approve", json({ service: "tiktok", ...signIn, credential: curl }));
+    expect(approved.status).toBe(200);
+    const target = new URL(((await approved.json()) as { redirect_to: string }).redirect_to);
+    expect(target.searchParams.get("code")).toBeTruthy();
+  });
+
   it("refreshes the sealed session and rejects bad cookies", async () => {
     answers = [accountInfo()];
     const { clientId, signIn } = await startOAuth();

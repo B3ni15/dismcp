@@ -26,7 +26,7 @@ const MAX_REDIRECT_URIS = 5;
 const MAX_URI_LENGTH = 512;
 const MAX_NAME_LENGTH = 100;
 const MAX_STATE_LENGTH = 2048;
-const MAX_TOKEN_LENGTH = 8192;
+const MAX_TOKEN_LENGTH = 32768;
 const PKCE_VALUE = /^[A-Za-z0-9._~-]{43,128}$/;
 
 interface Client {
